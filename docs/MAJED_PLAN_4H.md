@@ -128,7 +128,7 @@ Each step ends with a run + test + commit. Mark ✅ / partial / blocked in `PROG
   Send only the fields needed (no offer prices) — spec §XI confidentiality.
 
 ### Step 4 — Deadline engine + alerts + art. 50 · H2:00–2:30 · BE (pure Python, no LLM)
-- `deadline_rules` seeded from spec §VI with category + article + trigger + unit:
+- `deadline_rules` already seeded in step 1 (`app/rules.py`, checked against the decree; see PROGRESS.md):
   art. 72 (20 days from complete file), art. 101 (8 / 15 days), art. 102 (15), art. 103 (30 / 45, 15),
   art. 104 (90 days from final acceptance, then 20 days), art. 51 / 58 (3 working days before opening),
   J120 offer validity (from the Excel), **15 working days evaluation = `INTERNE_AFI`, `active=false` until a DG

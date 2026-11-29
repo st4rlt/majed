@@ -62,7 +62,7 @@ deadline: alerts continue until `APPROVED`.
 | `GET /tenders` | all | `?stage=&nature=&q=` → page of `TenderSummary` |
 | `GET /tenders/{id}` | all | → `Tender` with `lots[]`, `events[]`, `milestones[]` |
 | `POST /tenders`, `PATCH /tenders/{id}` | `SUPER_ADMIN` | tender fields → `Tender` |
-| `POST /kb/import-excel` | `SUPER_ADMIN` | multipart `file` → `{tenders, lots, projects, warnings[]}` |
+| `POST /kb/import-excel` | `SUPER_ADMIN` | multipart `file` → `{run_id, snapshot_date, counts: {tenders, launched, lots, events, projects}, warnings[]}` |
 | `GET /kb/sources` | all | `?rank=&status=` → page of `LegalDoc` |
 | `POST /kb/sources` | `SUPER_ADMIN` | `LegalDoc` fields → `LegalDoc` (`DRAFT`) |
 | `POST /kb/sources/{id}/publish` | `SUPER_ADMIN` | → `LegalDoc` (`PUBLISHED`) |
@@ -95,13 +95,17 @@ deadline: alerts continue until `APPROVED`.
 
 ## Shapes
 ```ts
-TenderSummary { id, ref, object, nature: TenderNature, stage: AoStage, contract_days: number|null,
+TenderSummary { id, plan_no, ref: string|null /* null = in the plan, not launched */, object, nature: TenderNature,
+                market_kind: "TRAVAUX"|"ETUDES"|"FOURNITURES"|null, stage: AoStage, contract_days: number|null,
                 validity_deadline: date|null, next_deadline: date|null, open_alerts: number }
 Tender        extends TenderSummary { lots: TenderLot[], events: TenderEvent[], milestones: Milestone[],
                 source: {file, row} }
-TenderLot     { id, tender_id, lot_no: string|null, winner: string|null, amount_dt: number|null,
-                status: string, project_id: number|null }
-TenderEvent   { id, phase: AoStage, date: date|null, raw_value: string|null, source_row: number }
+TenderLot     { id, tender_id, lot_no: number|null, label: string|null, winner: string|null, amount_dt: number|null,
+                status: "EN_COURS"|"ATTRIBUE_ATTENTE_CONTRAT"|"INFRUCTUEUX"|"CONTRAT_SIGNE",
+                cm_number, cm_observation, ca_number, ca_observation, project_id: number|null }
+TenderEvent   { id, lot_id: number|null, phase: AoStage, kind: string /* plan_insertion, not_in_plan, tuneps_insertion, opening,
+                sent_to_evaluation, evaluation_report_received, cm_submission, ca_decision, pdg_signature, finance_registration */,
+                date: datetime|null, raw_value: string|null, source_cell: string /* "O8" */ }
 ProjectSummary{ id, type: ProjectType, title, company: string|null, status, progress_pct: number,
                 late_milestones: number, open_alerts: number }
 Project       extends ProjectSummary { tender_id, lot_id,                    // ENTREPRENEUR
@@ -139,5 +143,5 @@ AuditEntry    { id, user: {id,name}|null, action, entity_type, entity_id, before
 
 ## Data model (tables)
 `user`, `tender`, `tender_lot`, `tender_event`, `project`, `milestone`, `deadline_rule`, `deadline_extension`,
-`alert` (unique `milestone_id` + `level`), `declaration`, `attachment`, `task`, `ai_analysis`, `report`,
-`decision`, `legal_doc` (`replaces_id` → version chain), `audit_log`. Diagram: `docs/MAJED_PLAN_4H.md` §1b.
+`alert` (unique `milestone_id` + `level` + `deadline`: one alert per level per deadline; an extension gives a new deadline, old alerts stay in history), `declaration`, `attachment`, `task`, `ai_analysis`, `report`,
+`decision`, `legal_doc` (`replaces_id` → version chain), `audit_log`, `import_run` (file, sha256, sheet date, counts, warnings). Diagram: `docs/MAJED_PLAN_4H.md` §1b.
