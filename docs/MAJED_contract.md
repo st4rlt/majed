@@ -156,7 +156,7 @@ LegalDoc      { id, title, ref, article: string|null, rank: SourceRank, status: 
                 version, effective_date: date|null, url: string|null, file: string|null,
                 replaces_id: number|null, publish_status: PublishStatus, validated_by, created_at,
                 text?: string /* only in GET /kb/sources/{id} */ }
-LegalHit      { doc_id, text, score, title /* "Décret 2014-1039, art. 72" */, ref, article, version, rank: SourceRank,
+LegalHit      { doc_id, text, score, title /* "Décret 2014-1039, art. 72" */, ref, article, page /* guides */, version, rank: SourceRank,
                 status: SourceStatus, url, file /* "data/Décret-….pdf#page=670" */,
                 citation /* title — version: what the chat must quote */ }
 UserRef       { id, name, email, role: Role, active }

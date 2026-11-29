@@ -191,3 +191,84 @@ def load_spec(db: Session, user_id: Optional[int], publish: bool, path: Path = S
           after={"file": path.name, "sections": len(sections), "created": created, "published": publish})
     db.commit()
     return {"sections": len(sections), "created": created}
+
+
+# ---------- ONMP / HAICOP guides (DOCTRINE_ONMP) ----------
+# PDFs downloaded by hand from https://www.marchespublics.gov.tn/fr (the site's HTTPS certificate is expired, so
+# they cannot be fetched by the app). Guides explain the decree; they are not regulation ("لا يكتسي أي صبغة
+# ترتيبية", guide général p. 5). Written under the 2014 text: check against the consolidated version.
+
+ONMP_DIR = REPO_ROOT / "data" / "ONMP"
+ONMP_URL = "https://www.marchespublics.gov.tn/fr"
+NOT_BINDING = "document d'orientation, non réglementaire"
+ONMP_CATALOG: dict[str, tuple[str, str]] = {  # file -> (title, version)
+    "guide-général-des-marchés-publics.pdf":
+        ("HAICOP — الدليل العام للصفقات العمومية (Guide général des marchés publics)", f"HAICOP, juin 2016 — {NOT_BINDING}"),
+    "guide_Travaux_arabe.pdf":
+        ("HAICOP — الدليل الخاص للصفقات العمومية للأشغال (Guide des marchés de travaux)", f"HAICOP, juin 2016 — {NOT_BINDING}"),
+    "guide_Tuneps_version_arabe.pdf":
+        ("HAICOP — دليل منظومة الشراء العمومي على الخط تونيبس (Guide TUNEPS)", f"HAICOP, mai 2015 — {NOT_BINDING}"),
+    "guide-d'accès-des-PMEs-aux-marchés-publics.pdf":
+        ("HAICOP — دليل نفاذ المؤسسات الصغرى والمتوسطة إلى الصفقات العمومية (Guide d'accès des PME)",
+         f"HAICOP, décembre 2016 — {NOT_BINDING}"),
+    "stratégie-management-des-risques-marchés-publics-tunisie.pdf":
+        ("Stratégie de management des risques dans les marchés publics en Tunisie",
+         f"publiée en 2019, révisée en 2022 — {NOT_BINDING}"),
+    "Ameliorer-l'acces-des-PMEs-aux-MPs.pdf":
+        ("OCDE — Améliorer l'accès des PME aux marchés publics en Tunisie : la voie à suivre",
+         f"OCDE, 2019 (publié sur le site de l'ONMP) — {NOT_BINDING}, opinions de l'OCDE"),
+    "Guide_de_fournitures_arabe.pdf": ("HAICOP — دليل صفقات التزود (Guide des fournitures)", f"HAICOP — {NOT_BINDING}"),
+    "guide-de-management-des-risques-dans-les-marchés-publics.pdf":
+        ("Guide de management des risques dans les marchés publics en Tunisie", NOT_BINDING),
+}
+MIN_LETTERS = 0.6  # below this share of real letters, the PDF font has no usable text: needs OCR
+MIN_COMMON_WORDS = 0.05  # broken fonts can still look like letters: real text is full of these words
+COMMON_WORDS = {"de", "la", "le", "les", "des", "et", "en", "du", "à", "par", "pour", "dans", "est", "une",
+                "في", "من", "على", "إلى", "أن", "عن", "التي", "الذي", "أو", "مع", "هذا", "هذه", "و"}
+_BIDI = re.compile("[‎‏‪-‮⁦-⁩]")
+
+
+def clean_pdf_text(raw: str) -> str:
+    """NFKC turns Arabic presentation forms (ﻋﻘﺪ) into normal letters; bidi marks removed; page breaks (\f) kept."""
+    import unicodedata
+    t = unicodedata.normalize("NFKC", _BIDI.sub("", raw))
+    return "\f".join(re.sub(r"[ \t]+", " ", p).strip() for p in t.split("\f"))
+
+
+def letters_share(text: str) -> float:
+    chars = [c for c in text if not c.isspace()]
+    ok = sum(1 for c in chars if ("؀" <= c <= "ۿ") or (c.isalpha() and c < "ɐ") or c.isdigit())
+    return ok / max(1, len(chars))
+
+
+def common_words_share(text: str) -> float:
+    words = re.findall(r"\w+", text.lower())
+    return sum(1 for w in words if w in COMMON_WORDS) / max(1, len(words))
+
+
+def load_onmp(db: Session, user_id: Optional[int], publish: bool, folder: Path = ONMP_DIR) -> dict:
+    loaded, skipped = [], []
+    for path in sorted(folder.glob("*.pdf")):
+        title, version = ONMP_CATALOG.get(path.name, (path.stem, NOT_BINDING))
+        text = clean_pdf_text(pdf_text(path))
+        share, common = letters_share(text), common_words_share(text)
+        if share < MIN_LETTERS or common < MIN_COMMON_WORDS:
+            skipped.append({"file": path.name, "letters": round(share, 2), "common_words": round(common, 3),
+                            "reason": "texte illisible (police sans texte exploitable), OCR nécessaire"})
+            continue
+        ref = f"ONMP — {path.name}"
+        d = db.scalar(select(LegalDoc).where(LegalDoc.ref == ref))
+        if d is None:
+            d = LegalDoc(ref=ref, rank=SourceRank.DOCTRINE_ONMP, status=SourceStatus.NON_CONFIRME,
+                         publish_status=PublishStatus.DRAFT)
+            db.add(d)
+        d.title, d.version, d.url, d.file, d.text = title[:300], version[:120], ONMP_URL, f"data/ONMP/{path.name}", text
+        if publish and d.publish_status == PublishStatus.DRAFT:
+            d.publish_status, d.validated_by = PublishStatus.PUBLISHED, user_id
+        loaded.append({"file": path.name, "pages": text.count("\f") + 1, "letters": round(share, 2),
+                       "common_words": round(common, 3)})
+    db.flush()
+    audit(db, user_id, "kb.import_onmp", "legal_doc", None,
+          after={"loaded": [x["file"] for x in loaded], "skipped": skipped, "published": publish})
+    db.commit()
+    return {"loaded": loaded, "skipped": skipped}

@@ -56,6 +56,7 @@ class LegalHit(TypedDict):
     title: str
     ref: str
     article: Optional[str]
+    page: Optional[int]
     version: str
     rank: str
     status: str
@@ -103,12 +104,21 @@ def index_rows(db: Session) -> list[dict]:
     docs = db.scalars(select(LegalDoc).where(LegalDoc.publish_status == PublishStatus.PUBLISHED)
                       .order_by(LegalDoc.id))
     for d in docs:
-        for i, w in enumerate(windows(d.text or "")):
-            rows.append({"doc_id": d.id, "part": i, "title": d.title, "ref": d.ref, "article": d.article,
-                         "article_no": article_number(d.article) if d.rank == SourceRank.REGLEMENTAIRE else None,
-                         "version": d.version, "rank": d.rank.value, "status": d.status.value, "url": d.url,
-                         "file": d.file, "citation": citation(d),
-                         "index_text": f"{d.title}: {w}", "text": w})
+        text = d.text or ""
+        # PDFs kept with page breaks (\f, the ONMP guides) are cited by page; other texts as a whole
+        pages = list(enumerate(text.split("\f"), 1)) if "\f" in text else [(None, text)]
+        for page, body in pages:
+            if page is not None and (len(body) < 80 or len(re.findall(r"\.{5,}", body)) >= 3):
+                continue  # blank page or table of contents
+            where = f", p. {page}" if page else ""
+            for i, w in enumerate(windows(body)):
+                rows.append({"doc_id": d.id, "part": i, "page": page, "title": d.title, "ref": d.ref,
+                             "article": d.article,
+                             "article_no": article_number(d.article) if d.rank == SourceRank.REGLEMENTAIRE else None,
+                             "version": d.version, "rank": d.rank.value, "status": d.status.value, "url": d.url,
+                             "file": (f"{d.file}#page={page}" if page and d.file else d.file),
+                             "citation": f"{d.title}{where} — {d.version}",
+                             "index_text": f"{d.title}: {w}", "text": w})
     return rows
 
 
@@ -130,7 +140,7 @@ def build_index(db: Session) -> int:
 
 def _hit(r: dict, score: float) -> LegalHit:
     return LegalHit(doc_id=r["doc_id"], text=r["text"][:1000], score=round(float(score), 3), title=r["title"],
-                    ref=r["ref"], article=r["article"], version=r["version"], rank=r["rank"], status=r["status"],
+                    ref=r["ref"], article=r["article"], page=r.get("page"), version=r["version"], rank=r["rank"], status=r["status"],
                     url=r["url"], file=r["file"], citation=r["citation"])
 
 
@@ -168,9 +178,10 @@ class _Index:
             asked = r["article_no"] in named  # the article the user named is always relevant
             if not asked and (sem[i] < s.min_semantic_score or (kw[i] <= 0 and sem[i] < STRONG_SEMANTIC)):
                 continue
-            if r["doc_id"] in seen:  # one passage per article
+            key = (r["doc_id"], r.get("page"))
+            if key in seen:  # one passage per article (or per guide page)
                 continue
-            seen.add(r["doc_id"])
+            seen.add(key)
             hits.append(_hit(r, final[i]))
             if len(hits) >= k:
                 break
@@ -227,5 +238,6 @@ def get_article(db: Session, number: int) -> Optional[LegalHit]:
     if d is None:
         return None
     return LegalHit(doc_id=d.id, text=(d.text or "")[:4000], score=1.0, title=d.title, ref=d.ref, article=d.article,
+                    page=None,
                     version=d.version, rank=d.rank.value, status=d.status.value, url=d.url, file=d.file,
                     citation=citation(d))

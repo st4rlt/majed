@@ -9,7 +9,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | 2 | RBAC routes + CRUD + audit | ✅ done |
 | 3 | Declarations workflow + tasks | ✅ done |
 | 4 | Deadline engine, alerts, art. 50 | ✅ done |
-| K | Legal knowledge base (decree + ONMP) | 🟡 partial (decree + spec done, ONMP blocked) |
+| K | Legal knowledge base (decree + ONMP) | ✅ done (2 ONMP PDFs need OCR, 2018-416 missing) |
 | 5 | MAJED chat on real data | not started |
 | F1–F5 | Frontend | F0 shell done |
 | 6–7 | Integration, demo, freeze | not started |
@@ -108,7 +108,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 - 54 tests pass (14 new: every art. 50 bound, commissions, working vs calendar, art. 104 90 + 20, levels,
   T-5 once, escalation with a submitted declaration, extension history, real-sheet check, dashboard).
 
-## Step K — partial
+## Step K — done
 - `app/legal_import.py`: decree PDF → **194 articles** (one `legal_doc` each: `REGLEMENTAIRE`, status
   `NON_CONFIRME` because it is the original text without 2018-416, version "texte initial, JORT n° 22 du
   18/03/2014", file + page). Only the decree is kept (other JORT items dropped); article heads accepted only in
@@ -121,14 +121,23 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   "valeur estimée de la commande"), one passage per article, `[]` when nothing is relevant. Every hit carries
   its citation (title, article, version, rank, status). Routes `GET /kb/search`, `GET /kb/articles/{n}`,
   `POST /kb/reindex`; reindex runs after each publish.
-- `tests/questions.csv`: 20 questions fr / ar / Tunisian with the expected article: **20/20 in the top 3**
-  (ar / tn through the French query the chat will send). 58 tests pass.
-- **Blocked — marchespublics.gov.tn (ONMP):** its HTTPS certificate is expired (`SEC_E_CERT_EXPIRED`); the
-  web fetch fails the same way. Decree 2018-416, guides and FAQ are therefore NOT in the KB. To add them: a
-  person downloads the texts (or the site renews its certificate) and the SUPER_ADMIN adds them via
-  `POST /kb/sources` (DRAFT → publish). Until then every legal answer must say "texte initial, version
-  consolidée à vérifier".
-- Real DB: `python -X utf8 -m scripts.build_kb` loaded 194 + 15 drafts; index empty until published with
+- `tests/questions.csv`: questions fr / ar / Tunisian with the expected article or guide (ar / tn decree
+  questions through the French query the chat will send).
+- **ONMP guides** (`data/ONMP/`, PDFs downloaded by hand from marchespublics.gov.tn because the site's HTTPS
+  certificate is expired; folder gitignored, 31 MB): 6 loaded as `DOCTRINE_ONMP`, one source per guide, cited by
+  page ("…, p. 14 — HAICOP, mai 2015 — document d'orientation, non réglementaire"): HAICOP guide général
+  (juin 2016), guide travaux (juin 2016), guide TUNEPS (mai 2015), guide d'accès des PME (déc. 2016) — all in
+  Arabic —, stratégie de management des risques (2019, rév. 2022) and the OECD report on SME access (2019,
+  labelled "opinions de l'OCDE"). Arabic presentation forms normalised (NFKC), direction marks removed,
+  tables of contents not indexed.
+- **Not loaded (need OCR, no OCR tool installed):** `Guide_de_fournitures_arabe.pdf` and
+  `guide-de-management-des-risques-dans-les-marchés-publics.pdf` — their fonts carry no usable text; the import
+  detects it (share of common fr / ar words) and lists them instead of indexing garbage.
+- **Still missing:** decree 2018-416 / consolidated text and the ONMP FAQ. Until a SUPER_ADMIN adds them
+  (`POST /kb/sources`, DRAFT → publish), legal answers must say "texte initial, version consolidée à vérifier".
+  The guides date from 2015–2016, before 2018-416: same warning.
+- Eval now 26 questions (6 on the guides, ar / fr / tn): 26/26 in the top 3. 59 tests pass.
+- Real DB: `python -X utf8 -m scripts.build_kb` loaded 194 articles + 15 spec sections + 6 guides as drafts; index empty until published with
   `--by` (no SUPER_ADMIN account in `.env` yet).
 
 ## Run

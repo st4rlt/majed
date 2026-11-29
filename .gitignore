@@ -13,3 +13,5 @@ search_index/
 *.log
 *.tsbuildinfo
 .claude/settings.local.json
+# ONMP guides (public PDFs, 31 MB): download from marchespublics.gov.tn into data/ONMP/
+data/ONMP/

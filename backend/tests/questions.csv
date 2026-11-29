@@ -1,4 +1,4 @@
-id,lang,question,fr_query,expected
+id,lang,question,search_query,expected
 q01,fr,Quels sont les seuils de la procédure simplifiée pour les travaux ?,seuils procédure simplifiée travaux montant,art. 50
 q02,fr,Jusqu'à quel montant une étude informatique peut passer en procédure simplifiée ?,procédure simplifiée études informatique technologies de la communication montant,art. 50
 q03,fr,Qui ouvre et évalue les offres en procédure simplifiée ?,commission d'achats spécifique procédure simplifiée ouverture évaluation des offres,art. 51
@@ -19,3 +19,9 @@ q17,tn,شكون اللجنة اللي تفتح العروض في الإجراء�
 q18,tn,قداش من نهار عندها لجنة المراقبة باش تعطي رايها؟,délai avis commission de contrôle des marchés jours,art. 72
 q19,fr,Le délai interne de 15 jours pour l'évaluation est-il prévu par le décret ?,délai interne quinze jours évaluation rapport,§ VI
 q20,fr,Quels points doivent être confirmés par l'AFI ?,points à confirmer par l'AFI,§ XIV
+q21,ar,ما هي مراحل التسجيل في منظومة تونيبس؟,كيفية التسجيل في منظومة تونيبس مراحل التسجيل,file:guide_Tuneps_version_arabe.pdf
+q22,ar,ما هي الأنظمة التفاضلية لفائدة المؤسسات الصغرى؟,الأنظمة التفاضلية للمؤسسات الصغرى في الصفقات العمومية,file:guide-d'accès-des-PMEs-aux-marchés-publics.pdf
+q23,ar,متى تتم إحالة ملكية المنشأ في صفقة أشغال؟,إحالة ملكية المنشأ الاستلام الوقتي صفقات الأشغال,file:guide_Travaux_arabe.pdf
+q24,fr,Quelles recommandations pour améliorer l'accès des PME aux marchés publics ?,accès des PME aux marchés publics recommandations,file:Ameliorer-l'acces-des-PMEs-aux-MPs.pdf
+q25,fr,Comment cartographier les risques dans les marchés publics ?,management des risques marchés publics cartographie,file:stratégie-management-des-risques-marchés-publics-tunisie.pdf
+q26,tn,كيفاش نتسجل في تونيبس ؟,التسجيل في منظومة تونيبس,file:guide_Tuneps_version_arabe.pdf
