@@ -202,6 +202,23 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 - Still to do before the demo (human decisions): on the real DB the 215 legal texts are DRAFT, so the chat has no
   legal passage there. The Super Admin publishes them: `python -X utf8 -m scripts.build_kb --by <super admin e-mail>`.
 
+## Purchase guide in the chat — done ("i want to buy 50 pc")
+- `backend/app/purchase.py` (plain code, spec § V phases 1–3, BF04/BF05):
+  - Nature from keywords (fr/en/ar/tn), shown as "to confirm".
+  - TTC total = quantity × unit price, computed by code. The price is never guessed: with no amount it lists
+    what is missing, plus the art. 5 / 50 thresholds.
+  - Procedure: consultation (art. 5), simplified procedure with the commission d'achats spécifique (art. 50–51),
+    or appel d'offres (art. 41–42, notice ≥ 30 days, art. 53).
+  - Steps: plan (art. 8), cahier des charges (art. 29), lots (art. 16), stages (art. 52).
+  - Fractionnement warning (art. 9), plus the AFI plan lines of the same nature.
+  - Labelled RECOMMANDATION_IA.
+- Chat:
+  - New `purchase_guide` tool; citation "Décret 2014-1039, art. 5, 9 et 50 à 53" with the version warning.
+  - Prompt rule 9.
+  - Purchase words added to topic_guard.
+- Tests: `tests/test_purchase.py` covers classification, no amount, procedure at the bounds and the chat wiring.
+  Real model: `python -X utf8 -m scripts.demo_chat --purchase`.
+
 ## Run
 ```
 cd backend

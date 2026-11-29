@@ -24,12 +24,18 @@ QUESTIONS = [
     "Quelles déclarations attendent l'approbation ?",
     "Quel est le délai pour l'avis de la commission des marchés ?",
     "Le délai de 15 jours pour l'évaluation est-il légal ?",
+    "i want to buy 50 pc",
+    "Je veux acheter 50 PC à 2 500 DT TTC l'unité : quelle procédure ?",
+    "nheb nechri 10 imprimantes, prix 1 200 dinars TTC el wa7da",
 ]
+if "--purchase" in sys.argv:
+    QUESTIONS = QUESTIONS[-3:]
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", help="folder for the DB copy + index (reused next time); default: a temp folder")
+    ap.add_argument("--purchase", action="store_true", help="only the purchase questions")
     args = ap.parse_args()
     work = Path(args.keep) if args.keep else Path(tempfile.mkdtemp(prefix="majed-demo-"))
     work.mkdir(parents=True, exist_ok=True)

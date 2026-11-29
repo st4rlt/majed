@@ -16,10 +16,11 @@ _ON = re.compile(
     r"[eé]valuation|commissions?|ouverture|contr[oô]le|seuils?|ttc|proc[eé]dures?|simplifi[eé]e?s?|d[eé]cret|"
     r"articles?|art|onmp|haicop|tuneps|cahiers?|charges|cautionnement|r[eè]glement|d[eé]compte|paiement|"
     r"mandatement|avenant|r[eé]ception|validit[eé]|j120|t[aâ]ches?|agents?|approbation|approuv\w*|afi|"
-    r"tableau|dashboard|statut|"
+    r"tableau|dashboard|statut|achats?|acheter|acqu[eé]rir|acquisitions?|commandes?|commander|fournitures?|"
+    r"buy|buying|purchase|nechri|nchri|pcs?|ordinateurs?|laptops?|imprimantes?|travaux|construction|[eé]tudes?|"
     r"(?:ال|بال|و|ب|ف|لل)?(?:صفق\w*|عروض|طلب|آجال|اجال|أجل|اجل|تأخير|مشروع|مشاريع|لجن\w*|فصل|أمر|امر|"
     r"تونيبس|ضمان|ختم|إجراء\w*|اجراء\w*|مبسط\w*|أشغال|اشغال|دراس\w*|تزود|مقسط|قسط|استلام|تصريح|"
-    r"مستثمر|مقاول\w*|عتب\w*|سقف))\b", re.I)
+    r"مستثمر|مقاول\w*|عتب\w*|سقف|اقتناء|شراء|نشري|حواسيب|حاسوب\w*))\b", re.I)
 _OFF = re.compile(
     r"\b(football|foot|match|messi|ronaldo|esperance|club africain|ligue|coupe du monde|election\w*|politi\w*|"
     r"guerre|religion|recette|cuisine|couscous|meteo|m[eé]t[eé]o|blague|joke|weather|recipe|poem|po[eè]me|"
@@ -80,6 +81,10 @@ def number_guard(answer: str, tool_outputs: list[str], allowed_texts: list[str])
     for raw, value in extract_numbers(answer):
         if value < 10 and value.is_integer():
             continue
-        if round(value, 3) not in allowed:
-            bad.append(raw.strip())
+        if round(value, 3) in allowed:
+            continue
+        # "100,000" / "100.000": English or dotted thousands, also read as 100000 if that is what the tools said
+        if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw.strip()) and float(re.sub(r"[.,]", "", raw)) in allowed:
+            continue
+        bad.append(raw.strip())
     return bad

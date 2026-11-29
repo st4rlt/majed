@@ -24,6 +24,8 @@ from app.deadlines import CATEGORY_LABEL
 from app.enums import AlertStatus, AoStage, DeclarationStatus as S, MilestoneStatus, PublishStatus, Role
 from app.models import (AiAnalysis, Alert, Declaration, DeadlineRule, Milestone, Project, Report, Tender, User)
 from app.serializers import days_late
+from app.clock import today as _today
+from app.purchase import purchase_guide as _purchase
 from app.thresholds import ThresholdNature, threshold_check as _threshold
 
 NOT_FOUND = "AUCUN_RESULTAT"
@@ -256,6 +258,21 @@ def threshold_check(nature: str, amount_ttc: float) -> str:
 
 @tool
 @_safe
+def purchase_guide(need: str, quantity: Optional[float] = None, unit_price_ttc: Optional[float] = None,
+                   total_ttc: Optional[float] = None, nature: Optional[str] = None) -> str:
+    """Guide for a purchase need ("je veux acheter 50 PC", "nheb nechri 10 imprimantes", "اقتناء حواسيب"):
+    nature, estimated TTC total (computed by code), procedure (consultation art. 5 / simplified art. 50-51 /
+    appel d'offres art. 41-53), commission, steps, fractionnement risk (art. 9), AFI plan lines of the same nature.
+    need: the user's wording. Pass ONLY amounts the user gave (dinars TTC): total_ttc, or quantity +
+    unit_price_ttc. Never estimate a price. nature (optional, only if the user said it): TRAVAUX, ETUDES_INFO,
+    FOURNITURES_INFO, FOURNITURES, ETUDES. If the result lists "informations_manquantes", ask the user for them."""
+    with new_session() as db:
+        return _dump(_purchase(db, need, quantity=quantity, unit_price_ttc=unit_price_ttc, total_ttc=total_ttc,
+                               nature=(nature or "").upper() or None, year=_today().year))
+
+
+@tool
+@_safe
 def search_legal(question_in_french: str, original_question: str = "") -> str:
     """Search the published legal base: decree 2014-1039 (articles), ONMP / HAICOP guides (by page), AFI framing
     document. Give the question in French; also pass the user's original wording if it was in Arabic.
@@ -298,5 +315,5 @@ def deadline_rules() -> str:
 
 
 TOOLS = [portfolio_summary, list_tenders, tender_status, late_items, project_status, pending_declarations,
-         declaration_details, threshold_check, search_legal, get_decree_article, deadline_rules]
+         declaration_details, threshold_check, purchase_guide, search_legal, get_decree_article, deadline_rules]
 LEGAL_TOOLS = {"search_legal", "get_decree_article"}

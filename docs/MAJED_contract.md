@@ -104,7 +104,7 @@ deadline: alerts continue until `APPROVED`.
 | `POST /tools/threshold-check` | all | `{nature: TRAVAUX\|ETUDES_INFO\|FOURNITURES_INFO\|FOURNITURES\|ETUDES, amount_ttc}` → `ThresholdResult` |
 | `GET /users` | `SUPER_ADMIN`, `ADMIN_DG` | `?role=` → `UserRef[]` (DG picks an agent) |
 | `GET /audit` | `SUPER_ADMIN` | `?entity_type=&entity_id=&action=` → page of `AuditEntry` |
-| `POST /chat` | logged in | `{message (≤500), history: {role: user\|assistant, content}[] (≤20), lang?: fr\|ar\|tn\|en}` → SSE `token` events `{text}`, then `final` (`ChatFinal`). Read-only tools: portfolio_summary, list_tenders, tender_status, late_items, project_status, pending_declarations, declaration_details, threshold_check, search_legal, get_decree_article, deadline_rules. An AGENT_AFI sees only their own declarations. Each answer → `chat_log` |
+| `POST /chat` | logged in | `{message (≤500), history: {role: user\|assistant, content}[] (≤20), lang?: fr\|ar\|tn\|en}` → SSE `token` events `{text}`, then `final` (`ChatFinal`). Read-only tools: portfolio_summary, list_tenders, tender_status, late_items, project_status, pending_declarations, declaration_details, threshold_check, purchase_guide (purchase need → nature, TTC total computed by code, procedure art. 5 / 50–51 / 41–53, commission, steps, art. 9 warning; asks for the amount, never guesses a price), search_legal, get_decree_article, deadline_rules. An AGENT_AFI sees only their own declarations. Each answer → `chat_log` |
 
 ## Shapes
 ```ts

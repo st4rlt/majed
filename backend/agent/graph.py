@@ -154,6 +154,16 @@ def collect(tool_msgs: list[ToolMessage]) -> tuple[list[str], list[dict], list[s
                 citations.append(c)
                 sources.append({"title": c.split(" — ")[0], "ref": c, "url": None})
             decree = True
+        elif m.name == "purchase_guide":
+            data = _json(content) or {}
+            c = f"Décret 2014-1039, art. 5, 9 et 50 à 53 — {data.get('version', '')}".rstrip(" —")
+            if c not in citations:
+                citations.append(c)
+                sources.append({"title": c.split(" — ")[0], "ref": c, "url": None})
+            decree = True
+            if data.get("lignes_du_plan_AFI_de_meme_nature") and not any(
+                    s["title"] == "Tableau de suivi AFI" for s in sources):
+                sources.append({"title": "Tableau de suivi AFI", "ref": "plan prévisionnel (import Excel)", "url": None})
         elif m.name in DATA_TOOLS and not any(s["title"] == "Tableau de suivi AFI" for s in sources):
             sources.append({"title": "Tableau de suivi AFI", "ref": "données MAJED (import Excel + saisies)",
                             "url": None})
