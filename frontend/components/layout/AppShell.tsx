@@ -14,7 +14,7 @@ import { useT, type TKey } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
-const NAV: { href: string; key: TKey; icon: IconName; roles?: Role[] }[] = [
+export const NAV: { href: string; key: TKey; icon: IconName; roles?: Role[] }[] = [
   { href: "/dashboard", key: "nav.dashboard", icon: "dashboard" },
   { href: "/tenders", key: "nav.tenders", icon: "folder" },
   { href: "/projects", key: "nav.projects", icon: "factory" },
@@ -41,11 +41,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   if (!ready || !me) return <LoadingState className="h-full" />;
   const items = NAV.filter((n) => !n.roles || n.roles.includes(me.role));
+  const hub = path === "/dashboard"; // the dashboard shows every link around the robot: no sidebar there
 
   return (
     <div className="flex min-h-full flex-col">
       <AppHeader />
       <div className="flex flex-1 flex-col md:flex-row">
+        {!hub && (
         <nav
           aria-label="Menu"
           className="dz-scroll flex gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-2 md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:border-e md:py-4"
@@ -68,9 +70,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <main className="min-w-0 flex-1 p-4 pb-40 md:p-6 md:pb-40">{children}</main>
+        )}
+        <main className={cn("min-w-0 flex-1 p-4 md:p-6", hub ? "pb-48 md:pb-48" : "pb-40 md:pb-40")}>{children}</main>
       </div>
-      {path !== "/chat" && path !== "/dashboard" && (  /* these pages have their own robot + chat */
+      {path !== "/chat" && !hub && (
         <>
           <FloatingBot />
           <ChatDrawer />
