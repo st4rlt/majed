@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from app.api_utils import iso
 from app.clock import HOLIDAYS_NOTE, today
 from app.enums import AlertStatus, DayUnit, MilestoneStatus
-from app.models import (Alert, AuditLog, DeadlineExtension, DeadlineRule, LegalDoc, Milestone, Project, Tender,
-                        TenderEvent, TenderLot, User)
+from app.models import (AiAnalysis, Alert, AuditLog, Decision, Declaration, DeadlineExtension, DeadlineRule, LegalDoc,
+                        Milestone, Project, Report, Task, Tender, TenderEvent, TenderLot, User)
 
 
 def user_ref(db: Session, user_id: Optional[int]) -> Optional[dict]:
@@ -150,3 +150,49 @@ def legal_doc_out(d: LegalDoc, with_text: bool = False) -> dict[str, Any]:
 def audit_out(db: Session, a: AuditLog) -> dict:
     return {"id": a.id, "user": user_ref(db, a.user_id), "action": a.action, "entity_type": a.entity_type,
             "entity_id": a.entity_id, "before_after": a.before_after, "created_at": iso(a.created_at)}
+
+
+# ---------- tasks + declarations workflow ----------
+
+
+def task_out(db: Session, t: Task) -> dict:
+    return {"id": t.id, "entity_type": t.entity_type, "entity_id": t.entity_id, "title": t.title,
+            "instructions": t.instructions, "assigned_to": user_ref(db, t.assigned_to),
+            "assigned_by": user_ref(db, t.assigned_by), "priority": t.priority.value, "due_date": iso(t.due_date),
+            "status": t.status.value, "result": t.result, "created_at": iso(t.created_at)}
+
+
+def ai_out(a: AiAnalysis) -> dict:
+    f = a.findings or {}
+    return {"id": a.id, "label": "RECOMMANDATION_IA", "constat": f.get("constat", ""),
+            "preuves": f.get("preuves", []), "references": f.get("references", []), "confiance": a.confidence,
+            "elements_manquants": f.get("elements_manquants", []), "recommandation": f.get("recommandation", ""),
+            "model": a.model, "requested_by": a.requested_by, "created_at": iso(a.created_at)}
+
+
+def declaration_out(db: Session, d: Declaration) -> dict:
+    return {"id": d.id, "project_id": d.project_id, "milestone_id": d.milestone_id, "status": d.status.value,
+            "description": d.description, "submitted_by": user_ref(db, d.submitted_by),
+            "submitted_at": iso(d.submitted_at), "assigned_to": user_ref(db, d.assigned_to),
+            "attachments": [{"id": a.id, "name": a.name, "ref": a.ref} for a in d.attachments]}
+
+
+def declaration_detail(db: Session, d: Declaration) -> dict:
+    m = db.get(Milestone, d.milestone_id)
+    p = db.get(Project, d.project_id)
+    ais = db.scalars(select(AiAnalysis).where(AiAnalysis.declaration_id == d.id).order_by(AiAnalysis.id))
+    reps = db.scalars(select(Report).where(Report.declaration_id == d.id).order_by(Report.id))
+    decs = db.scalars(select(Decision).where(Decision.declaration_id == d.id).order_by(Decision.id))
+    hist = db.scalars(select(AuditLog).where(AuditLog.entity_type == "declaration", AuditLog.entity_id == d.id)
+                      .order_by(AuditLog.id))
+    return {**declaration_out(db, d),
+            "milestone": milestone_out(db, m) if m else None,
+            "project": {"id": p.id, "title": p.title, "type": p.type.value} if p else None,
+            "ai_analyses": [ai_out(a) for a in ais],
+            "reports": [{"id": r.id, "author": user_ref(db, r.author_id), "verdict": r.verdict.value,
+                         "observations": r.observations, "missing": r.missing, "created_at": iso(r.created_at)}
+                        for r in reps],
+            "decisions": [{"id": x.id, "decided_by": user_ref(db, x.decided_by), "decision": x.decision.value,
+                           "comment": x.comment, "created_at": iso(x.created_at)} for x in decs],
+            "history": [{"action": h.action, "by": user_ref(db, h.user_id), "at": iso(h.created_at),
+                         **((h.before_after or {}).get("after") or {})} for h in hist]}

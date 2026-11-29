@@ -7,7 +7,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | 0 | Setup, Dalila skeleton, SQLite, contract | ✅ done |
 | 1 | Data model + Excel import | ✅ done |
 | 2 | RBAC routes + CRUD + audit | ✅ done |
-| 3 | Declarations workflow + tasks | not started |
+| 3 | Declarations workflow + tasks | ✅ done |
 | 4 | Deadline engine, alerts, art. 50 | not started |
 | K | Legal knowledge base (decree + ONMP) | not started |
 | 5 | MAJED chat on real data | not started |
@@ -71,6 +71,23 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   extension, days late, KB publish).
 - Live check: server starts, `/health` OK, `/tenders` without token → 401. Logged-in routes are covered by tests
   only: no `SEED_*` demo accounts in `.env` yet.
+
+## Step 3 — done
+- `app/routes_workflow.py`: tasks (DG assigns to an AFI agent; agent sees and updates only their own) and the
+  declaration state machine of the contract; any other move → 409. Each move is an audit row
+  `declaration.<action>` with from / to / comment; `GET /declarations/{id}` returns it as `history[]`.
+- Controls: submitting or verifying never closes a milestone, only `APPROVE` does (and closes its open alerts);
+  one running declaration per milestone; the submitter can't verify their own declaration; a Super Admin can't
+  decide on their own declaration; reject / more-info need a reason; agents can't see other agents'
+  declarations (404); `complement` (by the submitter) brings a declaration back to `SUBMITTED`.
+- `agent/llm.py` (Dalila client, OpenRouter) + `agent/analysis.py`: AI pre-analysis saved as an `ai_analysis`
+  draft labelled `RECOMMANDATION_IA`, never changes a status. Sends only project type / title, milestone,
+  deadline, rule, description and attachment names (no amounts, no prices). Declaration text fenced as data.
+  Confidence capped at 0.7 (the AI sees file names, not content). LLM error → 503 with a clean message.
+- Real call to `google/gemma-4-31b-it` checked: valid JSON, and an injected "approve directly" line in the
+  declaration was ignored.
+- 40 tests pass (10 new: happy path with full history, illegal moves, roles, visibility, more-info loop,
+  self-approval, alerts closed on approval, AI draft, AI failure, task ownership).
 
 ## Run
 ```

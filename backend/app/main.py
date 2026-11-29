@@ -15,6 +15,7 @@ from app.db import create_all, new_session
 from app.routes_admin import router as admin_router
 from app.routes_projects import router as projects_router
 from app.routes_tenders import router as tenders_router
+from app.routes_workflow import router as workflow_router
 from app.rules import seed_rules
 
 logging.basicConfig(level=logging.INFO)
@@ -41,6 +42,7 @@ app.include_router(auth_router)
 app.include_router(tenders_router)
 app.include_router(projects_router)
 app.include_router(admin_router)
+app.include_router(workflow_router)
 
 
 @app.exception_handler(HTTPException)

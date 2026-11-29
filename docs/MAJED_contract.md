@@ -47,9 +47,13 @@ Backend and frontend use **the same names**. Source of truth for enums: `backend
 | `PENDING_SUPER_ADMIN_APPROVAL` | decision `APPROVE` (`SUPER_ADMIN`) | `APPROVED` → milestone `DONE` |
 | `PENDING_SUPER_ADMIN_APPROVAL` | decision `REJECT` | `REJECTED` |
 | `PENDING_SUPER_ADMIN_APPROVAL` | decision `MORE_INFO` | `NEEDS_MORE_INFORMATION` |
-| `NEEDS_MORE_INFORMATION` | complement submitted | `SUBMITTED` |
+| `NEEDS_MORE_INFORMATION` | complement (the submitter) | `SUBMITTED` |
 | `APPROVED` | publish (`SUPER_ADMIN`) | `PUBLISHED` |
 
+Assigning = `POST /tasks` with `entity_type: "declaration"` (sets `assigned_to`; the submitter can never be
+the verifier). A Super Admin cannot decide on a declaration they submitted (409). `REJECT` and `MORE_INFO` need a
+`comment` (≥ 5 chars). `APPROVE` sets the milestone `DONE` and closes its open alerts. One running declaration per
+milestone (a new one only after `REJECTED`).
 The AI never moves a status. `AI_ANALYSIS` rows are drafts. A submitted declaration does not stop the
 deadline: alerts continue until `APPROVED`.
 
@@ -75,13 +79,14 @@ deadline: alerts continue until `APPROVED`.
 | `GET /deadline-rules` | all | → `DeadlineRule[]` |
 | `POST /deadline-rules/{id}/activate` | `SUPER_ADMIN` | `{note_ref, note_date}` → `DeadlineRule` (only `INTERNE_AFI` rules) |
 | `GET /tasks` | all (`AGENT_AFI`: own only) | `?mine=1&status=` → page of `Task` |
-| `POST /tasks` | `ADMIN_DG` | `{entity_type, entity_id, assigned_to, priority, due_date, instructions}` → `Task` |
+| `POST /tasks` | `ADMIN_DG` | `{entity_type, entity_id, assigned_to (AGENT_AFI), title?, priority, due_date, instructions}` → `Task` |
 | `PATCH /tasks/{id}` | `ADMIN_DG`, assigned `AGENT_AFI` | `{status?, result?}` → `Task` |
 | `POST /declarations` | `AGENT_AFI`, `SUPER_ADMIN` | `{milestone_id, description, attachments: [{name, ref}]}` → `Declaration` |
 | `GET /declarations` | all (`AGENT_AFI`: assigned only) | `?status=&project_id=` → page of `Declaration` |
-| `GET /declarations/{id}` | as above | → `Declaration` with `ai_analyses[]`, `reports[]`, `decisions[]`, `history[]` |
+| `GET /declarations/{id}` | as above (else 404) | → `Declaration` with `milestone`, `project`, `ai_analyses[]`, `reports[]`, `decisions[]`, `history[]` |
+| `POST /declarations/{id}/complement` | the submitter | `{description, attachments[]}` → `Declaration` (`SUBMITTED`) |
 | `POST /declarations/{id}/start-review` | assigned `AGENT_AFI` | → `Declaration` |
-| `POST /declarations/{id}/ai-analysis` | assigned `AGENT_AFI` | → `AiAnalysis` (draft, `RECOMMANDATION_IA`) |
+| `POST /declarations/{id}/ai-analysis` | assigned `AGENT_AFI`, status `UNDER_REVIEW` | → `AiAnalysis` (draft, `RECOMMANDATION_IA`; 503 `{error}` if the LLM is down) |
 | `POST /declarations/{id}/report` | assigned `AGENT_AFI` | `{verdict, observations, missing[]}` → `Declaration` |
 | `POST /declarations/{id}/send` | assigned `AGENT_AFI` | → `Declaration` (`PENDING_SUPER_ADMIN_APPROVAL`) |
 | `POST /declarations/{id}/decision` | `SUPER_ADMIN` | `{decision, comment}` → `Declaration` |
@@ -129,11 +134,14 @@ Alert         { id, level: AlertLevel, status: AlertStatus, project: {id,title}|
                 rule: {category, article}|null, calculation: string }
 Task          { id, entity_type: "tender"|"project"|"declaration"|"milestone", entity_id, title,
                 assigned_to: {id,name}, assigned_by: {id,name}, priority: Priority, due_date,
-                status: TaskStatus, instructions, result: string|null }
+                status: TaskStatus, instructions, result: string|null, created_at }
 Declaration   { id, project_id, milestone_id, status: DeclarationStatus, description,
                 submitted_by: {id,name}, submitted_at, attachments: {id,name,ref}[], assigned_to: {id,name}|null }
+DeclarationHistory { action /* declaration.submit|assign|start_review|report|send|decision|publish|complement */,
+                by: {id,name}, at, from?, to?, comment? }
 AiAnalysis    { id, label: "RECOMMANDATION_IA", constat, preuves: string[], references: string[],
-                confiance: number /* 0..1 */, elements_manquants: string[], recommandation, created_at }
+                confiance: number /* 0..0.7: the AI sees attachment names only */, elements_manquants: string[],
+                recommandation /* starts with "Recommandation IA" */, model, requested_by, created_at }
 Report        { id, author: {id,name}, verdict: ReportVerdict, observations, missing: string[], created_at }
 Decision      { id, decided_by: {id,name}, decision: DecisionKind, comment, created_at }
 LegalDoc      { id, title, ref, article: string|null, rank: SourceRank, status: SourceStatus,
