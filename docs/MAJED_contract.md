@@ -64,15 +64,16 @@ deadline: alerts continue until `APPROVED`.
 | `POST /tenders`, `PATCH /tenders/{id}` | `SUPER_ADMIN` | tender fields → `Tender` |
 | `POST /kb/import-excel` | `SUPER_ADMIN` | multipart `file` → `{run_id, snapshot_date, counts: {tenders, launched, lots, events, projects}, warnings[]}` |
 | `GET /kb/sources` | all | `?rank=&status=` → page of `LegalDoc` |
+| `GET /kb/sources/{id}` | all | → `LegalDoc` with `text` |
 | `POST /kb/sources` | `SUPER_ADMIN` | `LegalDoc` fields → `LegalDoc` (`DRAFT`) |
-| `POST /kb/sources/{id}/publish` | `SUPER_ADMIN` | → `LegalDoc` (`PUBLISHED`) |
+| `POST /kb/sources/{id}/publish` | `SUPER_ADMIN` | → `LegalDoc` (`PUBLISHED`; the doc in `replaces_id` becomes `MODIFIE`) |
 | `GET /projects` | all | `?type=&status=&q=` → page of `ProjectSummary` |
 | `GET /projects/{id}` | all | → `Project` with `milestones[]` |
 | `POST /projects`, `PATCH /projects/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | → `Project` |
 | `POST /projects/{id}/milestones` | `SUPER_ADMIN`, `ADMIN_DG` | `{title, deadline?, rule_id?, trigger_date?, responsible_id?}` → `Milestone` |
 | `POST /milestones/{id}/extend` | `SUPER_ADMIN`, `ADMIN_DG` | `{new_deadline, reason, document_ref}` → `Milestone` |
 | `GET /deadline-rules` | all | → `DeadlineRule[]` |
-| `POST /deadline-rules/{id}/activate` | `SUPER_ADMIN` | `{note_ref, note_date}` → `DeadlineRule` |
+| `POST /deadline-rules/{id}/activate` | `SUPER_ADMIN` | `{note_ref, note_date}` → `DeadlineRule` (only `INTERNE_AFI` rules) |
 | `GET /tasks` | all (`AGENT_AFI`: own only) | `?mine=1&status=` → page of `Task` |
 | `POST /tasks` | `ADMIN_DG` | `{entity_type, entity_id, assigned_to, priority, due_date, instructions}` → `Task` |
 | `PATCH /tasks/{id}` | `ADMIN_DG`, assigned `AGENT_AFI` | `{status?, result?}` → `Task` |
@@ -90,32 +91,38 @@ deadline: alerts continue until `APPROVED`.
 | `PATCH /alerts/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | `{status}` → `Alert` |
 | `GET /dashboard/summary` | all | → `DashboardSummary` |
 | `POST /tools/threshold-check` | all | `{nature: TRAVAUX\|ETUDES_INFO\|FOURNITURES_INFO\|FOURNITURES\|ETUDES, amount_ttc}` → `ThresholdResult` |
-| `GET /audit` | `SUPER_ADMIN` | `?entity_type=&entity_id=` → page of `AuditEntry` |
+| `GET /users` | `SUPER_ADMIN`, `ADMIN_DG` | `?role=` → `UserRef[]` (DG picks an agent) |
+| `GET /audit` | `SUPER_ADMIN` | `?entity_type=&entity_id=&action=` → page of `AuditEntry` |
 | `POST /chat` | logged in | `{message (≤500), history (≤20), lang?}` → SSE `token` events `{text}`, then `final` |
 
 ## Shapes
 ```ts
 TenderSummary { id, plan_no, ref: string|null /* null = in the plan, not launched */, object, nature: TenderNature,
                 market_kind: "TRAVAUX"|"ETUDES"|"FOURNITURES"|null, stage: AoStage, contract_days: number|null,
-                validity_deadline: date|null, next_deadline: date|null, open_alerts: number }
-Tender        extends TenderSummary { lots: TenderLot[], events: TenderEvent[], milestones: Milestone[],
-                source: {file, row} }
+                validity_deadline: date|null, next_deadline: date|null, open_alerts: number,
+                lots: number, awarded_lots: number }
+Tender        extends TenderSummary { lots: TenderLot[] /* replaces the count */, lot_count, events: TenderEvent[],
+                milestones: Milestone[], progress_text, dg_authorization_required, estimated_amount_ttc,
+                validation: PublishStatus, source: {file, row, import_run_id} }
 TenderLot     { id, tender_id, lot_no: number|null, label: string|null, winner: string|null, amount_dt: number|null,
                 status: "EN_COURS"|"ATTRIBUE_ATTENTE_CONTRAT"|"INFRUCTUEUX"|"CONTRAT_SIGNE",
                 cm_number, cm_observation, ca_number, ca_observation, project_id: number|null }
 TenderEvent   { id, lot_id: number|null, phase: AoStage, kind: string /* plan_insertion, not_in_plan, tuneps_insertion, opening,
                 sent_to_evaluation, evaluation_report_received, cm_submission, ca_decision, pdg_signature, finance_registration */,
                 date: datetime|null, raw_value: string|null, source_cell: string /* "O8" */ }
-ProjectSummary{ id, type: ProjectType, title, company: string|null, status, progress_pct: number,
-                late_milestones: number, open_alerts: number }
-Project       extends ProjectSummary { tender_id, lot_id,                    // ENTREPRENEUR
-                investor, land_ref, commitments,                           // INVESTISSEUR
-                contract_amount, milestones: Milestone[] }
+ProjectSummary{ id, type: ProjectType, title, company: string|null, investor: string|null, tender_id: number|null,
+                status: "EN_ATTENTE_CONTRAT"|"EN_COURS"|"SUSPENDU"|"RECEPTION_PROVISOIRE"|"CLOTURE",
+                progress_pct: number, milestones: number, late_milestones: number, open_alerts: number }
+Project       extends ProjectSummary { lot_id, lot_no, tender_ref, contract_amount,   // ENTREPRENEUR (company required)
+                file_ref, land_ref, commitments,                           // INVESTISSEUR (investor required)
+                created_by: {id,name}|null, created_at, milestones: Milestone[] /* replaces the count */ }
 Milestone     { id, project_id|null, tender_id|null, title, deadline: date|null, trigger_date: date|null,
                 status: MilestoneStatus, days_late: number, rule: DeadlineRule|null,
-                responsible: {id, name}|null, extensions: DeadlineExtension[] }
+                calculation: string|null /* "2026-11-02 + 20 jours calendaires = 2026-11-22 — art. 72" */,
+                responsible: {id, name}|null, done_at, extensions: DeadlineExtension[] }
 DeadlineRule  { id, code, title, category: DeadlineCategory, article: string|null, version: string|null,
-                trigger, days, unit: DayUnit, active: boolean, note_ref: string|null }
+                trigger, days, unit: DayUnit, direction: "after"|"before"|"min_after", applies_to, active: boolean,
+                note_ref: string|null, note_date: date|null, comment: string|null }
 DeadlineExtension { id, old_deadline, new_deadline, reason, document_ref, by: {id,name}, at }
 Alert         { id, level: AlertLevel, status: AlertStatus, project: {id,title}|null, tender: {id,ref}|null,
                 milestone: {id,title}, responsible: {id,name}|null, deadline, created_at, days_late,
@@ -131,14 +138,16 @@ Report        { id, author: {id,name}, verdict: ReportVerdict, observations, mis
 Decision      { id, decided_by: {id,name}, decision: DecisionKind, comment, created_at }
 LegalDoc      { id, title, ref, article: string|null, rank: SourceRank, status: SourceStatus,
                 version, effective_date: date|null, url: string|null, file: string|null,
-                replaces_id: number|null, publish_status: PublishStatus }
+                replaces_id: number|null, publish_status: PublishStatus, validated_by, created_at,
+                text?: string /* only in GET /kb/sources/{id} */ }
+UserRef       { id, name, email, role: Role, active }
 ThresholdResult { eligible: boolean, range: {min, max}, article: "art. 50", version,
                   commission: string, warning: string }
 DashboardSummary { tenders_by_stage: Record<AoStage, number>, projects_by_type: Record<ProjectType, number>,
                    late_milestones, pending_declarations, pending_approvals,
                    alerts: Record<AlertLevel, number>, updated_at }
 ChatFinal     { message, lang, script, labels: AnswerLabel[], sources: {title, ref, url|null}[], log_id }
-AuditEntry    { id, user: {id,name}|null, action, entity_type, entity_id, before_after, created_at }
+AuditEntry    { id, user: {id,name}|null, action, entity_type, entity_id, before_after: {before, after}|null, created_at }
 ```
 
 ## Data model (tables)

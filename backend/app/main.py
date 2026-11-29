@@ -1,4 +1,4 @@
-"""FastAPI app. Step 0: health, login, /me. Later steps add tenders, projects, declarations, alerts, chat."""
+"""FastAPI app: auth, tenders + Excel import, projects + milestones, rules, KB sources, users, audit."""
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,7 +11,11 @@ from fastapi.responses import JSONResponse
 from app.auth import router as auth_router
 from app.auth import seed_users
 from app.config import get_settings
-from app.db import create_all
+from app.db import create_all, new_session
+from app.routes_admin import router as admin_router
+from app.routes_projects import router as projects_router
+from app.routes_tenders import router as tenders_router
+from app.rules import seed_rules
 
 logging.basicConfig(level=logging.INFO)
 settings = get_settings()
@@ -21,6 +25,8 @@ settings = get_settings()
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     create_all()
     seed_users()
+    with new_session() as db:
+        seed_rules(db)
     yield
 
 
@@ -32,6 +38,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth_router)
+app.include_router(tenders_router)
+app.include_router(projects_router)
+app.include_router(admin_router)
 
 
 @app.exception_handler(HTTPException)

@@ -6,7 +6,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 |---|---|---|
 | 0 | Setup, Dalila skeleton, SQLite, contract | ✅ done |
 | 1 | Data model + Excel import | ✅ done |
-| 2 | RBAC routes + CRUD + audit | not started |
+| 2 | RBAC routes + CRUD + audit | ✅ done |
 | 3 | Declarations workflow + tasks | not started |
 | 4 | Deadline engine, alerts, art. 50 | not started |
 | K | Legal knowledge base (decree + ONMP) | not started |
@@ -50,6 +50,27 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   not in the 2014 text we have (probably 2018-416) → not added until that text is in the KB.
 - 19 tests pass (12 on the real file: AO 14/2026 lot 2 = موبيليا الصادق جراية, 123 819,738 DT, Approuvé).
 - Import: `cd backend; .\.venv\Scripts\python -X utf8 -m scripts.import_excel "..\docs\as .xlsx"`
+
+## Step 2 — done
+- Roles checked on the server on every route (`require_role`); reading needs a login (401 otherwise).
+- `app/routes_tenders.py`: `GET /tenders` (stage / nature / q, paged), `GET /tenders/{id}` (lots with their
+  project, events with source cell, milestones), `POST` / `PATCH /tenders` (SUPER_ADMIN, unique `plan_no` / `ref`),
+  `POST /kb/import-excel` (SUPER_ADMIN, `.xlsx` only, max `MAX_UPLOAD_MB`, unreadable file → 422 without raw error).
+- `app/routes_projects.py`: projects list / detail / create / update (SUPER_ADMIN + ADMIN_DG; ENTREPRENEUR needs
+  `company`, INVESTISSEUR needs `investor`; investor steps are added by hand, not copied from works contracts),
+  `POST /projects/{id}/milestones` (manual deadline, or rule + trigger date → deadline computed in Python,
+  inactive rule refused), `POST /milestones/{id}/extend` (reason + dated document required, history kept).
+- `app/routes_admin.py`: `GET /deadline-rules`, `POST /deadline-rules/{id}/activate` (INTERNE_AFI only, needs DG
+  note ref + date), KB sources (create = DRAFT, publish = SUPER_ADMIN, replaced version → MODIFIE), `GET /users`
+  (SUPER_ADMIN, ADMIN_DG), `GET /audit` (SUPER_ADMIN).
+- `app/clock.py`: `today()` (`MAJED_TODAY` to replay a date), `add_days` (calendar or Mon–Fri working days; every
+  working-day result says "jours fériés non paramétrés"). `app/serializers.py`: contract shapes; each milestone
+  carries a readable `calculation` (e.g. `2026-11-02 + 20 jours calendaires = 2026-11-22 — art. 72`).
+- Every write is audited with before / after. Rules are seeded at startup.
+- 30 tests pass (11 new: 403 per role, import route on the real file, CRUD, working days, inactive rule,
+  extension, days late, KB publish).
+- Live check: server starts, `/health` OK, `/tenders` without token → 401. Logged-in routes are covered by tests
+  only: no `SEED_*` demo accounts in `.env` yet.
 
 ## Run
 ```

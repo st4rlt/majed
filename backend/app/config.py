@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # API
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
     auth_secret: str = ""  # signs login tokens; empty = random per run
+    majed_today: str = ""  # YYYY-MM-DD to replay a date (tests / demo); empty = real date
+    max_upload_mb: int = 10
 
     # Demo accounts "email:password:Name" (created at startup if missing)
     seed_super_admin: str = ""
