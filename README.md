@@ -14,13 +14,13 @@ real data in French, Arabic and Tunisian.
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8010
 .\.venv\Scripts\python -m pytest -q
 ```
 ```
 cd frontend
 npm install
-npm run dev        # http://localhost:3001
+npm run dev        # http://localhost:3010
 ```
 
 Rules: never commit `.env` or API keys. This repo must stay **private** (AFI data).

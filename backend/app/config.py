@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     db_path: str = "data/majed.db"  # relative to the repo root, or absolute
 
     # API
-    cors_origins: str = "http://localhost:3000,http://localhost:3001"
+    cors_origins: str = "http://localhost:3010"  # MAJED web (Dalila keeps 3000 / 3001)
     auth_secret: str = ""  # signs login tokens; empty = random per run
     majed_today: str = ""  # YYYY-MM-DD to replay a date (tests / demo); empty = real date
     max_upload_mb: int = 10

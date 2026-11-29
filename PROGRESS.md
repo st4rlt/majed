@@ -178,7 +178,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   password field); click = jump + spin + wave; looks around when the mouse is idle. Floating bot on every page
   opens the chat drawer; "Suivre la souris" makes it glide after the cursor (spring, leans into the movement,
   never blocks clicks, Esc to stop, remembered). Reduced motion respected; pauses off-screen; no-WebGL badge.
-- `tsc`, `lint`, `next build` OK. `.claude/launch.json`: `majed-api` (8000) + `majed-web` (3001).
+- `tsc`, `lint`, `next build` OK. `.claude/launch.json`: `majed-api` (8010) + `majed-web` (3010).
 
 ## Step 6 — done (integration + demo path)
 - `tests/test_e2e_demo.py`: the demo path over the HTTP API on the real sheet, one account per role (+ a second
@@ -279,10 +279,10 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 ## Run
 ```
 cd backend
-.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8010
 .\.venv\Scripts\python -m pytest -q
 cd ..\frontend
-npm run dev     # http://localhost:3001
+npm run dev     # http://localhost:3010
 ```
 Legal KB: `.\.venv\Scripts\python -X utf8 -m scripts.build_kb --by <super admin e-mail>` (needs pdftotext + antiword).
 Set `SEED_SUPER_ADMIN`, `SEED_ADMIN_DG`, `SEED_AGENT_AFI` (`email:password:Name`) in `.env` for demo logins.
