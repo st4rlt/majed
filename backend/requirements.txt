@@ -16,10 +16,12 @@ langgraph>=0.2
 langchain-core>=0.3
 langchain-openai>=0.2
 
-# Search by meaning (step K, legal texts) — install when building the index
-# sentence-transformers>=3.0
-# rank-bm25>=0.2.2
-# numpy>=1.26
+# Legal search (step K): BM25 + multilingual-e5-small. CPU torch:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+sentence-transformers>=3.0
+rank-bm25>=0.2.2
+numpy>=1.26
+# System tools used by scripts/build_kb.py: pdftotext (poppler), antiword
 
 # Tests
 pytest>=8.0

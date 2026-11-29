@@ -1,0 +1,21 @@
+id,lang,question,fr_query,expected
+q01,fr,Quels sont les seuils de la procédure simplifiée pour les travaux ?,seuils procédure simplifiée travaux montant,art. 50
+q02,fr,Jusqu'à quel montant une étude informatique peut passer en procédure simplifiée ?,procédure simplifiée études informatique technologies de la communication montant,art. 50
+q03,fr,Qui ouvre et évalue les offres en procédure simplifiée ?,commission d'achats spécifique procédure simplifiée ouverture évaluation des offres,art. 51
+q04,fr,Quel délai a la commission de contrôle pour donner son avis sur le rapport d'évaluation ?,délai avis commission de contrôle des marchés rapport d'évaluation,art. 72
+q05,fr,Dans quel délai le règlement définitif doit-il être soumis à la commission de contrôle ?,règlement définitif délai soumission commission de contrôle réception définitive,art. 104
+q06,fr,Combien de jours de publicité avant la date limite de réception des offres ?,délai publication avis d'appel à la concurrence date limite de réception des offres,art. 53
+q07,fr,Quand faut-il convoquer les membres de la commission d'ouverture des offres ?,convocation membres commission d'ouverture des offres jours ouvrables,art. 58
+q08,fr,L'acheteur public doit-il publier un plan prévisionnel annuel ?,plan prévisionnel annuel de passation des marchés,art. 8
+q09,fr,Dans quel délai l'acheteur public doit-il mandater les sommes dues au titulaire ?,mandatement des sommes dues au titulaire délai,art. 103
+q10,fr,Quel est le montant maximum du cautionnement définitif ?,montant du cautionnement définitif pourcentage,art. 105
+q11,fr,Dans quels cas peut-on conclure un marché par négociation directe ?,marchés conclus par voie de négociation directe cas,art. 49
+q12,fr,Quelles sont les étapes de passation d'un marché ?,étapes passation des marchés appel à la concurrence ouverture évaluation attribution,art. 52
+q13,ar,ما هي عتبات الإجراءات المبسطة بالنسبة للأشغال؟,seuils procédure simplifiée travaux,art. 50
+q14,ar,ما هو أجل إبداء رأي لجنة مراقبة الصفقات؟,délai avis commission de contrôle des marchés,art. 72
+q15,ar,متى يجب تقديم الختم النهائي للصفقة؟,règlement définitif du marché délai,art. 104
+q16,tn,9adech l'seuil mta3 l'procédure simplifiée lel travaux ?,seuil procédure simplifiée travaux,art. 50
+q17,tn,شكون اللجنة اللي تفتح العروض في الإجراءات المبسطة؟,commission d'achats procédure simplifiée ouverture des offres,art. 51
+q18,tn,قداش من نهار عندها لجنة المراقبة باش تعطي رايها؟,délai avis commission de contrôle des marchés jours,art. 72
+q19,fr,Le délai interne de 15 jours pour l'évaluation est-il prévu par le décret ?,délai interne quinze jours évaluation rapport,§ VI
+q20,fr,Quels points doivent être confirmés par l'AFI ?,points à confirmer par l'AFI,§ XIV

@@ -2,6 +2,9 @@
 import os
 
 os.environ["DB_PATH"] = ":memory:"  # before app.config is imported
+import tempfile  # noqa: E402
+
+os.environ["INDEX_DIR"] = tempfile.mkdtemp(prefix="majed-index-")  # never touch the real search_index/
 for _k in ("SEED_SUPER_ADMIN", "SEED_ADMIN_DG", "SEED_AGENT_AFI"):
     os.environ[_k] = ""
 

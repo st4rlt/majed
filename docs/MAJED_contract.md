@@ -74,6 +74,9 @@ deadline: alerts continue until `APPROVED`.
 | `GET /kb/sources/{id}` | all | → `LegalDoc` with `text` |
 | `POST /kb/sources` | `SUPER_ADMIN` | `LegalDoc` fields → `LegalDoc` (`DRAFT`) |
 | `POST /kb/sources/{id}/publish` | `SUPER_ADMIN` | → `LegalDoc` (`PUBLISHED`; the doc in `replaces_id` becomes `MODIFIE`) |
+| `GET /kb/search` | all | `?q=&k=` → `{items: LegalHit[]}` (PUBLISHED sources only; `[]` if nothing relevant) |
+| `GET /kb/articles/{n}` | all | → `LegalHit` (decree article n, 404 if not published) |
+| `POST /kb/reindex` | `SUPER_ADMIN` | → 202 (also automatic after each publish) |
 | `GET /projects` | all | `?type=&status=&q=` → page of `ProjectSummary` |
 | `GET /projects/{id}` | all | → `Project` with `milestones[]` |
 | `POST /projects`, `PATCH /projects/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | → `Project` |
@@ -153,6 +156,9 @@ LegalDoc      { id, title, ref, article: string|null, rank: SourceRank, status: 
                 version, effective_date: date|null, url: string|null, file: string|null,
                 replaces_id: number|null, publish_status: PublishStatus, validated_by, created_at,
                 text?: string /* only in GET /kb/sources/{id} */ }
+LegalHit      { doc_id, text, score, title /* "Décret 2014-1039, art. 72" */, ref, article, version, rank: SourceRank,
+                status: SourceStatus, url, file /* "data/Décret-….pdf#page=670" */,
+                citation /* title — version: what the chat must quote */ }
 UserRef       { id, name, email, role: Role, active }
 ThresholdResult { eligible: boolean, position: "SOUS_SEUIL"|"DANS_LA_FOURCHETTE"|"AU_DESSUS", nature, nature_label,
                   amount_ttc, range: {min, max} /* bounds included */, article: "art. 50", version,

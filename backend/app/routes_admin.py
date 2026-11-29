@@ -2,7 +2,9 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,12 +12,14 @@ from sqlalchemy.orm import Session
 from app.api_utils import Paging, get_or_404, paginate, snapshot
 from app.audit import audit
 from app.auth import current_user, require_role
-from app.db import get_db
+from app.db import get_db, new_session
 from app.deadlines import compute_alerts
 from app.enums import DeadlineCategory, PublishStatus, Role, SourceRank, SourceStatus
+from app import legal_search
 from app.models import AuditLog, DeadlineRule, LegalDoc, User
 from app.serializers import audit_out, legal_doc_out, rule_out, user_out
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 DOC_FIELDS = ["title", "ref", "article", "rank", "status", "version", "effective_date", "url", "file",
@@ -98,8 +102,16 @@ def create_source(body: LegalDocIn, db: Session = Depends(get_db),
     return legal_doc_out(d)
 
 
+def reindex_now() -> None:
+    try:
+        with new_session() as db:
+            log.info("legal index rebuilt: %d passages", legal_search.build_index(db))
+    except Exception:
+        log.exception("legal index rebuild failed")
+
+
 @router.post("/kb/sources/{doc_id}/publish")
-def publish_source(doc_id: int, db: Session = Depends(get_db),
+def publish_source(doc_id: int, background: BackgroundTasks, db: Session = Depends(get_db),
                    user: User = Depends(require_role(Role.SUPER_ADMIN))) -> dict:
     d = get_or_404(db, LegalDoc, doc_id, "Source")
     if d.publish_status == PublishStatus.PUBLISHED:
@@ -115,7 +127,28 @@ def publish_source(doc_id: int, db: Session = Depends(get_db),
     audit(db, user.id, "kb.publish", "legal_doc", d.id, before=before,
           after=snapshot(d, ["publish_status", "validated_by"]))
     db.commit()
+    background.add_task(reindex_now)  # a published source becomes searchable; a draft never is
     return legal_doc_out(d)
+
+
+@router.post("/kb/reindex", status_code=202)
+def reindex(background: BackgroundTasks, _: User = Depends(require_role(Role.SUPER_ADMIN))) -> dict:
+    background.add_task(reindex_now)
+    return {"status": "started"}
+
+
+@router.get("/kb/search")
+def kb_search(q: str = Query(min_length=2, max_length=500), k: int = Query(5, ge=1, le=20),
+              _: User = Depends(current_user)) -> dict:
+    return {"items": legal_search.search_legal(q, k)}
+
+
+@router.get("/kb/articles/{number}")
+def kb_article(number: int, db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+    hit = legal_search.get_article(db, number)
+    if hit is None:
+        raise HTTPException(404, detail=f"Article {number} non publié dans la base juridique")
+    return hit
 
 
 # ---------- users + audit ----------

@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     majed_today: str = ""  # YYYY-MM-DD to replay a date (tests / demo); empty = real date
     max_upload_mb: int = 10
 
+    # Legal search (step K): BM25 * keyword_weight + e5 * semantic_weight (Dalila values)
+    index_dir: str = str(REPO_ROOT / "search_index")  # built by scripts/build_kb.py (gitignored)
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    min_semantic_score: float = 0.80
+    keyword_weight: float = 0.4
+    semantic_weight: float = 0.6
+
     # Demo accounts "email:password:Name" (created at startup if missing)
     seed_super_admin: str = ""
     seed_admin_dg: str = ""

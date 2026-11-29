@@ -12,6 +12,7 @@ from app.auth import router as auth_router
 from app.auth import seed_users
 from app.config import get_settings
 from app.db import create_all, new_session
+from app import legal_search
 from app.deadlines import compute_alerts
 from app.routes_admin import router as admin_router
 from app.routes_alerts import router as alerts_router
@@ -31,6 +32,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     with new_session() as db:
         seed_rules(db)
         compute_alerts(db)  # no scheduler for the demo: at startup + POST /alerts/recompute
+    legal_search.warm_up()  # load the e5 model + index in the background
     yield
 
 

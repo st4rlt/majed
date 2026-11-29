@@ -9,7 +9,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | 2 | RBAC routes + CRUD + audit | ✅ done |
 | 3 | Declarations workflow + tasks | ✅ done |
 | 4 | Deadline engine, alerts, art. 50 | ✅ done |
-| K | Legal knowledge base (decree + ONMP) | not started |
+| K | Legal knowledge base (decree + ONMP) | 🟡 partial (decree + spec done, ONMP blocked) |
 | 5 | MAJED chat on real data | not started |
 | F1–F5 | Frontend | F0 shell done |
 | 6–7 | Integration, demo, freeze | not started |
@@ -108,6 +108,29 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 - 54 tests pass (14 new: every art. 50 bound, commissions, working vs calendar, art. 104 90 + 20, levels,
   T-5 once, escalation with a submitted declaration, extension history, real-sheet check, dashboard).
 
+## Step K — partial
+- `app/legal_import.py`: decree PDF → **194 articles** (one `legal_doc` each: `REGLEMENTAIRE`, status
+  `NON_CONFIRME` because it is the original text without 2018-416, version "texte initial, JORT n° 22 du
+  18/03/2014", file + page). Only the decree is kept (other JORT items dropped); article heads accepted only in
+  order (handles "Art. 3. -" and "Art. 52 Les…"). AFI spec `.doc` → 15 sections (`INTERNE_AFI`, "document de
+  cadrage, non réglementaire").
+- Imported texts are **DRAFT** unless a SUPER_ADMIN publishes them: `scripts/build_kb.py --by <email>`
+  (audited). Only PUBLISHED rows are indexed, so a draft is never cited.
+- `app/legal_search.py`: Dalila hybrid search (BM25 0.4 + e5 0.6), article boost when the question names it
+  ("article 72", "الفصل 72"), small boost by source rank (decree > ONMP > internal), synonyms ("seuil" →
+  "valeur estimée de la commande"), one passage per article, `[]` when nothing is relevant. Every hit carries
+  its citation (title, article, version, rank, status). Routes `GET /kb/search`, `GET /kb/articles/{n}`,
+  `POST /kb/reindex`; reindex runs after each publish.
+- `tests/questions.csv`: 20 questions fr / ar / Tunisian with the expected article: **20/20 in the top 3**
+  (ar / tn through the French query the chat will send). 58 tests pass.
+- **Blocked — marchespublics.gov.tn (ONMP):** its HTTPS certificate is expired (`SEC_E_CERT_EXPIRED`); the
+  web fetch fails the same way. Decree 2018-416, guides and FAQ are therefore NOT in the KB. To add them: a
+  person downloads the texts (or the site renews its certificate) and the SUPER_ADMIN adds them via
+  `POST /kb/sources` (DRAFT → publish). Until then every legal answer must say "texte initial, version
+  consolidée à vérifier".
+- Real DB: `python -X utf8 -m scripts.build_kb` loaded 194 + 15 drafts; index empty until published with
+  `--by` (no SUPER_ADMIN account in `.env` yet).
+
 ## Run
 ```
 cd backend
@@ -116,4 +139,5 @@ cd backend
 cd ..\frontend
 npm run dev     # http://localhost:3001
 ```
+Legal KB: `.\.venv\Scripts\python -X utf8 -m scripts.build_kb --by <super admin e-mail>` (needs pdftotext + antiword).
 Set `SEED_SUPER_ADMIN`, `SEED_ADMIN_DG`, `SEED_AGENT_AFI` (`email:password:Name`) in `.env` for demo logins.
