@@ -40,7 +40,8 @@ def test_import_is_draft_without_super_admin(client, users) -> None:
         d = db.query(LegalDoc).filter(LegalDoc.article == "art. 72").one()
         assert d.rank.value == "REGLEMENTAIRE" and d.status.value == "NON_CONFIRME"
         assert "2018-416 non intégrées" in d.version and d.file.endswith("#page=670")
-    assert client.get("/kb/articles/72", headers=users[AG]["headers"]).status_code == 404  # drafts never cited
+    assert client.get("/kb/articles/72", headers=users[SA]["headers"]).status_code == 404  # drafts never cited
+    assert client.get("/kb/articles/72", headers=users[AG]["headers"]).status_code == 403  # legal base: Super Admin page
 
 
 def test_publish_by_super_admin_and_idempotent(client, users) -> None:
@@ -53,7 +54,7 @@ def test_publish_by_super_admin_and_idempotent(client, users) -> None:
         s = db.query(LegalDoc).filter(LegalDoc.article == "§ VI").one()
         assert s.rank.value == "INTERNE_AFI" and "non réglementaire" in s.version
         assert db.query(AuditLog).filter(AuditLog.action == "kb.import_decree").count() == 2
-    r = client.get("/kb/articles/50", headers=users[AG]["headers"]).json()
+    r = client.get("/kb/articles/50", headers=users[SA]["headers"]).json()
     assert r["citation"].startswith("Décret 2014-1039, art. 50 — texte initial")
     assert "500 000" in r["text"] or "500.000" in r["text"]
 
@@ -82,7 +83,7 @@ def test_search_eval(client, users) -> None:
     hit = next(h for h in top3 if h["article"] == "art. 72")
     assert "2014-1039" in hit["citation"] and hit["rank"] == "REGLEMENTAIRE"
     # the route
-    r = client.get("/kb/search?q=commission d'achats procédure simplifiée", headers=users[AG]["headers"]).json()
+    r = client.get("/kb/search?q=commission d'achats procédure simplifiée", headers=users[SA]["headers"]).json()
     assert r["items"][0]["article"] == "art. 51"
     # a question with nothing relevant returns nothing rather than a random article
     assert legal_search.search_legal("recette du couscous au poisson", k=3) == []

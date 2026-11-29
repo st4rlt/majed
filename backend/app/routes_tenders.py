@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api_utils import Paging, get_or_404, paginate, snapshot
 from app.audit import audit
-from app.auth import current_user, require_role
+from app.auth import MANAGERS, current_user, require_role
 from app.config import get_settings
 from app.db import get_db
 from app.deadlines import compute_alerts
@@ -71,7 +71,8 @@ def _check(db: Session, values: dict, tender_id: Optional[int] = None) -> None:
 
 @router.get("/tenders")
 def list_tenders(stage: Optional[AoStage] = None, nature: Optional[TenderNature] = None, q: Optional[str] = None,
-                 paging: Paging = Depends(), db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+                 paging: Paging = Depends(), db: Session = Depends(get_db),
+                 _: User = Depends(require_role(*MANAGERS))) -> dict:
     stmt = select(Tender)
     if stage:
         stmt = stmt.where(Tender.stage == stage)
@@ -85,7 +86,7 @@ def list_tenders(stage: Optional[AoStage] = None, nature: Optional[TenderNature]
 
 
 @router.get("/tenders/{tender_id}")
-def get_tender(tender_id: int, db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+def get_tender(tender_id: int, db: Session = Depends(get_db), _: User = Depends(require_role(*MANAGERS))) -> dict:
     return tender_detail(db, get_or_404(db, Tender, tender_id, "Appel d'offres"))
 
 

@@ -88,7 +88,7 @@ def _plan_lines(db: Session, nature: ThresholdNature, year: Optional[int]) -> li
 
 def purchase_guide(db: Session, need: str, quantity: Optional[float] = None, unit_price_ttc: Optional[float] = None,
                    total_ttc: Optional[float] = None, nature: Optional[str] = None,
-                   year: Optional[int] = None) -> dict:
+                   year: Optional[int] = None, with_plan: bool = True) -> dict:
     """Guide for a purchase need. Amounts are the user's own estimates (TTC); nothing is guessed."""
     found, word = classify(need)
     chosen = ThresholdNature(nature) if nature in ThresholdNature.__members__ else found
@@ -177,7 +177,7 @@ def purchase_guide(db: Session, need: str, quantity: Optional[float] = None, uni
         out["seuil_art_50"] = {"position": check["position"], "explication": check["explanation"]}
 
     out["fractionnement"] = SPLIT_WARNING
-    if chosen is not None:
+    if chosen is not None and with_plan:  # the AFI plan is shown to the Super Admin and the DG only
         lines = _plan_lines(db, chosen, year)
         if lines:
             out["lignes_du_plan_AFI_de_meme_nature"] = lines

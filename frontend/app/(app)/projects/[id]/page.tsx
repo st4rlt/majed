@@ -54,7 +54,7 @@ export default function ProjectPage() {
                   <>
                     <dt className="text-ink-muted">{tx("Entreprise", "المقاولة")}</dt><dd dir="auto">{p.company ?? "—"}</dd>
                     <dt className="text-ink-muted">{tx("Appel d'offres", "طلب العروض")}</dt>
-                    <dd>{p.tender_id ? <Link className="text-brand-700 hover:underline" href={`/tenders/${p.tender_id}`}>{p.tender_ref ?? `#${p.tender_id}`}</Link> : "—"}{p.lot_no ? ` · ${tx("lot", "قسط")} ${p.lot_no}` : ""}</dd>
+                    <dd>{p.tender_id ? (isManager(role) ? <Link className="text-brand-700 hover:underline" href={`/tenders/${p.tender_id}`}>{p.tender_ref ?? `#${p.tender_id}`}</Link> : (p.tender_ref ?? `#${p.tender_id}`)) : "—"}{p.lot_no ? ` · ${tx("lot", "قسط")} ${p.lot_no}` : ""}</dd>
                     <dt className="text-ink-muted">{tx("Montant", "المبلغ")}</dt><dd>{fmtMoney(p.contract_amount)}</dd>
                   </>
                 ) : (

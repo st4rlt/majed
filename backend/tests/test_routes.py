@@ -22,7 +22,7 @@ def import_real(client: TestClient, users) -> dict:
 
 
 def rule_id(client, users, code) -> int:
-    rules = client.get("/deadline-rules", headers=h(users, AG)).json()
+    rules = client.get("/deadline-rules", headers=h(users, DG)).json()
     return next(r["id"] for r in rules if r["code"] == code)
 
 
@@ -68,10 +68,11 @@ def test_import_route_and_tender_list(client, users) -> None:
     res = import_real(client, users)
     assert res["counts"] == {"tenders": 38, "launched": 22, "lots": 35, "events": 154, "projects": 15}
     assert res["snapshot_date"] == "2026-11-16"
-    page = client.get("/tenders?stage=ATTRIBUE&page_size=50", headers=h(users, AG)).json()
+    assert client.get("/tenders", headers=h(users, AG)).status_code == 403  # tender plan: managers only
+    page = client.get("/tenders?stage=ATTRIBUE&page_size=50", headers=h(users, DG)).json()
     assert page["total"] == 11 and all(t["stage"] == "ATTRIBUE" for t in page["items"])
-    t = next(t for t in client.get("/tenders?q=14/2026", headers=h(users, AG)).json()["items"])
-    detail = client.get(f"/tenders/{t['id']}", headers=h(users, AG)).json()
+    t = next(t for t in client.get("/tenders?q=14/2026", headers=h(users, DG)).json()["items"])
+    detail = client.get(f"/tenders/{t['id']}", headers=h(users, DG)).json()
     lot2 = next(lot for lot in detail["lots"] if lot["lot_no"] == 2)
     assert lot2["project_id"] is not None and lot2["amount_dt"] == 123819.738
     assert all("source_cell" in e for e in detail["events"])
@@ -190,8 +191,9 @@ def test_source_draft_then_publish(client, users) -> None:
     d2 = client.post("/kb/sources", headers=hd, json={**body, "version": "modifié", "replaces_id": d["id"]}).json()
     p = client.post(f"/kb/sources/{d2['id']}/publish", headers=hd).json()
     assert p["publish_status"] == "PUBLISHED" and p["validated_by"] == users[SA]["id"]
-    old = client.get(f"/kb/sources/{d['id']}", headers=h(users, AG)).json()
+    old = client.get(f"/kb/sources/{d['id']}", headers=hd).json()
     assert old["status"] == "MODIFIE"
     assert client.post(f"/kb/sources/{d2['id']}/publish", headers=hd).status_code == 409
-    listed = client.get("/kb/sources?publish_status=PUBLISHED", headers=h(users, AG)).json()
+    listed = client.get("/kb/sources?publish_status=PUBLISHED", headers=hd).json()
     assert listed["total"] == 1
+    assert client.get("/kb/sources", headers=h(users, AG)).status_code == 403  # legal base: Super Admin page

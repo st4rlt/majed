@@ -5,13 +5,13 @@
 import Link from "next/link";
 import { useEffect, type CSSProperties } from "react";
 import Bot from "@/components/bot/Bot";
-import { NAV } from "@/components/layout/AppShell";
+import { menuFor } from "@/components/layout/AppShell";
 import { Icon } from "@/components/ui/Icons";
 import { useAuth } from "@/lib/auth";
 import { useBot } from "@/lib/botStore";
 import { useLang, useT } from "@/lib/i18n";
 import { useTx } from "@/lib/labels";
-import type { DashboardSummary, Task } from "@/lib/shapes";
+import type { Alert, DashboardSummary, Task } from "@/lib/shapes";
 import type { Page, Role } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import { cn } from "@/lib/cn";
@@ -23,9 +23,9 @@ const TILE_W = 236;
 
 // Each role sees its own work first (same links as its menu; the server checks every call).
 const ORDER: Record<Role, string[]> = {
-  SUPER_ADMIN: ["/declarations", "/knowledge", "/tenders", "/dashboard", "/projects", "/alerts", "/audit", "/chat"],
-  ADMIN_DG: ["/dashboard", "/tasks", "/projects", "/tenders", "/alerts", "/declarations", "/knowledge", "/chat"],
-  AGENT_AFI: ["/tasks", "/declarations", "/projects", "/alerts", "/tenders", "/knowledge", "/dashboard", "/chat"],
+  SUPER_ADMIN: ["/declarations", "/knowledge", "/tenders", "/dashboard", "/audit", "/chat"],
+  ADMIN_DG: ["/dashboard", "/tasks", "/projects", "/tenders", "/alerts", "/declarations", "/chat"],
+  AGENT_AFI: ["/tasks", "/declarations", "/projects", "/alerts", "/dashboard", "/chat"],
 };
 
 interface Extra {
@@ -41,21 +41,25 @@ export default function Hub() {
   const lang = useLang((s) => s.lang);
   const me = useAuth((s) => s.me)!;
   const { mood, bubble, say } = useBot();
-  const sum = useApi<DashboardSummary>("/dashboard/summary");
+  const manager = me.role !== "AGENT_AFI";
+  const sum = useApi<DashboardSummary>(manager ? "/dashboard/summary" : null);
+  const projectAlerts = useApi<Page<Alert>>(manager ? null : "/alerts?status=OPEN&page_size=200");
   const tasks = useApi<Page<Task>>(me.role === "SUPER_ADMIN" ? null : "/tasks?page_size=200");
   const mine = useApi<Page<unknown>>(me.role === "AGENT_AFI" ? "/declarations?page_size=1" : null);
   const projects = useApi<Page<unknown>>("/projects?page_size=1");
-  const sources = useApi<Page<unknown>>("/kb/sources?page_size=1");
+  const sources = useApi<Page<unknown>>(me.role === "SUPER_ADMIN" ? "/kb/sources?page_size=1" : null);
 
   const s = sum.data;
   const launched = s ? Object.entries(s.tenders_by_stage).reduce((n, [k, v]) => n + (k === "PLAN" ? 0 : v), 0) : null;
-  const alerts = s ? s.alerts.T_MINUS_5 + s.alerts.T + s.alerts.T_PLUS_5 : null;
+  const pa = projectAlerts.data?.items;
+  const alerts = s ? s.alerts.T_MINUS_5 + s.alerts.T + s.alerts.T_PLUS_5 : (projectAlerts.data?.total ?? null);
+  const lateAlerts = s ? s.alerts.T_PLUS_5 : pa ? pa.filter((a) => a.level === "T_PLUS_5").length : 0;
   const openTasks = tasks.data ? tasks.data.items.filter((x) => x.status !== "DONE").length : null;
 
   const extra: Record<string, Extra> = {
     "/dashboard": {
-      value: s?.late_milestones ?? null,
-      sub: tx("jalons en retard", "مراحل متأخرة"),
+      value: manager ? (s?.late_milestones ?? null) : lateAlerts,
+      sub: manager ? tx("jalons en retard", "مراحل متأخرة") : tx("jalons de projet en retard", "مراحل مشاريع متأخرة"),
       say: tx("La vue d'ensemble est juste en dessous.", "النظرة العامة في الأسفل."),
       tone: "bg-brand-700 text-white",
     },
@@ -103,7 +107,7 @@ export default function Hub() {
     },
     "/alerts": {
       value: alerts,
-      sub: s ? tx(`ouvertes · ${s.alerts.T_PLUS_5} en retard`, `مفتوحة · ${s.alerts.T_PLUS_5} متأخرة`) : "",
+      sub: alerts !== null ? tx(`ouvertes · ${lateAlerts} en retard`, `مفتوحة · ${lateAlerts} متأخرة`) : "",
       say: tx("T-5, T et T+5 : calculées par le code, pas par l'IA.", "تنبيهات محسوبة آليا وليس بالذكاء الاصطناعي."),
       tone: "bg-danger-soft text-danger",
     },
@@ -126,7 +130,7 @@ export default function Hub() {
   };
 
   const order = ORDER[me.role];
-  const items = NAV.filter((n) => !n.roles || n.roles.includes(me.role)).sort(
+  const items = menuFor(me.role).sort(
     (a, b) => (order.indexOf(a.href) + 99) % 99 - ((order.indexOf(b.href) + 99) % 99),
   );
   const focus: Record<Role, string> = {

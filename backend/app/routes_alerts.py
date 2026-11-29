@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api_utils import Paging, get_or_404, iso, paginate
 from app.audit import audit
-from app.auth import current_user, require_role
+from app.auth import MANAGERS, current_user, require_role
 from app.db import get_db
 from app.deadlines import CATEGORY_LABEL, compute_alerts
 from app.enums import (AlertLevel, AlertStatus, AoStage, DeadlineCategory, DeclarationStatus, MilestoneStatus,
@@ -18,7 +18,6 @@ from app.serializers import days_late, user_ref
 from app.thresholds import ThresholdNature, threshold_check
 
 router = APIRouter()
-MANAGERS = (Role.SUPER_ADMIN, Role.ADMIN_DG)
 
 
 def alert_out(db: Session, a: Alert) -> dict:
@@ -42,8 +41,10 @@ def alert_out(db: Session, a: Alert) -> dict:
 def list_alerts(level: Optional[AlertLevel] = None, status: Optional[AlertStatus] = None,
                 project_id: Optional[int] = None, tender_id: Optional[int] = None,
                 category: Optional[DeadlineCategory] = None, paging: Paging = Depends(),
-                db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+                db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     stmt = select(Alert).join(Milestone, Milestone.id == Alert.milestone_id)
+    if user.role == Role.AGENT_AFI:  # an agent follows projects, not the tender plan
+        stmt = stmt.where(Milestone.tender_id.is_(None))
     if level:
         stmt = stmt.where(Alert.level == level)
     if status:
@@ -95,7 +96,7 @@ def threshold(body: ThresholdIn, _: User = Depends(current_user)) -> dict:
 
 
 @router.get("/dashboard/summary")
-def dashboard(db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+def dashboard(db: Session = Depends(get_db), _: User = Depends(require_role(*MANAGERS))) -> dict:
     stages = dict(db.execute(select(Tender.stage, func.count()).where(Tender.ref.is_not(None))
                              .group_by(Tender.stage)).all())
     types = dict(db.execute(select(Project.type, func.count()).group_by(Project.type)).all())

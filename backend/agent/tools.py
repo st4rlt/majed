@@ -30,6 +30,10 @@ from app.thresholds import ThresholdNature, threshold_check as _threshold
 
 NOT_FOUND = "AUCUN_RESULTAT"
 DB_ERROR = "ERREUR_DONNEES"
+NOT_ALLOWED = "NON_AUTORISE_POUR_CE_ROLE"
+# Tender plan and portfolio figures are for the Super Admin and the DG (same rule as GET /tenders and
+# /dashboard/summary): an agent follows their own work, so these tools are neither offered nor run for them.
+MANAGER_TOOLS = {"portfolio_summary", "list_tenders", "tender_status"}
 MAX_CHARS = 3500
 
 # set by agent.graph.run_chat for each question: {"id", "role"}
@@ -49,6 +53,17 @@ def _dump(obj: Any) -> str:
 
 # ToolNode runs parallel tool calls in threads; SQLite (one shared connection in tests) is not safe for that.
 _DB_LOCK = threading.Lock()
+
+
+def _is_agent() -> bool:
+    return CURRENT_USER.get().get("role") == Role.AGENT_AFI.value
+
+
+def _managers_only(fn):
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):
+        return NOT_ALLOWED if _is_agent() else fn(*a, **kw)
+    return wrapper
 
 
 def _safe(fn):
@@ -98,6 +113,7 @@ def _alert_line(db, a: Alert) -> dict:
 
 @tool
 @_safe
+@_managers_only
 def portfolio_summary() -> str:
     """Overview numbers: tenders per stage, projects per type, late milestones, pending declarations and approvals,
     open alerts per level, date of the imported AFI sheet."""
@@ -111,6 +127,7 @@ def portfolio_summary() -> str:
 
 @tool
 @_safe
+@_managers_only
 def list_tenders(stage: Optional[str] = None, query: Optional[str] = None) -> str:
     """List tenders (appels d'offres). stage: PLAN, PUBLICATION, OUVERTURE, EVALUATION, CONTROLE_CM, CONSEIL_ADMIN,
     ATTRIBUE, CONTRAT_SIGNE, INFRUCTUEUX. query: words of the object or a reference like 11/2026."""
@@ -132,6 +149,7 @@ def list_tenders(stage: Optional[str] = None, query: Optional[str] = None) -> st
 
 @tool
 @_safe
+@_managers_only
 def tender_status(ref: str) -> str:
     """Status of ONE tender by its reference ("11/2026", "AO 14/2026"): stage, lots and winners, dated steps from the
     AFI sheet (with source cell), open deadlines and alerts."""
@@ -167,6 +185,8 @@ def late_items(category: Optional[str] = None) -> str:
     Each item says the deadline category (legal / internal / contractual / indicator) and how it was computed."""
     with new_session() as db:
         stmt = select(Alert).where(Alert.status == AlertStatus.OPEN).order_by(Alert.days_late.desc())
+        if _is_agent():  # same as GET /alerts: an agent sees project alerts, not the tender plan
+            stmt = stmt.join(Milestone, Milestone.id == Alert.milestone_id).where(Milestone.tender_id.is_(None))
         rows = [_alert_line(db, a) for a in db.scalars(stmt.limit(60))]
         if category:
             rows = [r for r in rows if r["code_categorie"] == category.strip().upper()]
@@ -268,7 +288,8 @@ def purchase_guide(need: str, quantity: Optional[float] = None, unit_price_ttc: 
     FOURNITURES_INFO, FOURNITURES, ETUDES. If the result lists "informations_manquantes", ask the user for them."""
     with new_session() as db:
         return _dump(_purchase(db, need, quantity=quantity, unit_price_ttc=unit_price_ttc, total_ttc=total_ttc,
-                               nature=(nature or "").upper() or None, year=_today().year))
+                               nature=(nature or "").upper() or None, year=_today().year,
+                               with_plan=not _is_agent()))
 
 
 @tool
@@ -317,3 +338,8 @@ def deadline_rules() -> str:
 TOOLS = [portfolio_summary, list_tenders, tender_status, late_items, project_status, pending_declarations,
          declaration_details, threshold_check, purchase_guide, search_legal, get_decree_article, deadline_rules]
 LEGAL_TOOLS = {"search_legal", "get_decree_article"}
+
+
+def tools_for(role: Optional[str]) -> list:
+    """Tools offered to the model for this role (the tools also check the role when they run)."""
+    return [t for t in TOOLS if not (role == Role.AGENT_AFI.value and t.name in MANAGER_TOOLS)]

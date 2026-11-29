@@ -17,7 +17,7 @@ from agent import analysis
 from agent.llm import llm_ready
 from app.api_utils import Paging, get_or_404, paginate, snapshot
 from app.audit import audit
-from app.auth import current_user, require_role
+from app.auth import TASK_ROLES, current_user, require_role
 from app.clock import today
 from app.config import get_settings
 from app.db import get_db
@@ -66,7 +66,7 @@ def _agent(db: Session, user_id: int) -> User:
 
 @router.get("/tasks")
 def list_tasks(mine: bool = False, status: Optional[TaskStatus] = None, paging: Paging = Depends(),
-               db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+               db: Session = Depends(get_db), user: User = Depends(require_role(*TASK_ROLES))) -> dict:
     stmt = select(Task)
     if mine or user.role == Role.AGENT_AFI:  # an agent only sees their own tasks
         stmt = stmt.where(Task.assigned_to == user.id)

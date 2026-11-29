@@ -60,31 +60,47 @@ activation, and by `POST /alerts/recompute`.
 The AI never moves a status. `AI_ANALYSIS` rows are drafts. A submitted declaration does not stop the
 deadline: alerts continue until `APPROVED`.
 
+## Pages by role
+Same matrix in `frontend/components/layout/AppShell.tsx` (`NAV`) and on the server (`require_role`): a page a role
+cannot open shows a refusal, and the server refuses its data (403).
+
+| Page | `SUPER_ADMIN` (decisions + administration) | `ADMIN_DG` (steering) | `AGENT_AFI` (own work) |
+|---|---|---|---|
+| Dashboard | approvals, legal base, rules, import, audit | tenders by stage, delays, alerts, task assignment | my tasks, my declarations, project alerts |
+| Appels d'offres | ✅ | ✅ | ❌ |
+| Projets | opens from a declaration (not in menu) | ✅ | ✅ |
+| Déclarations | ✅ decides | ✅ assigns | ✅ assigned / own |
+| Tâches | ❌ | ✅ | ✅ own |
+| Alertes | opens (not in menu) | ✅ | ✅ project alerts |
+| Base de connaissances | ✅ | ❌ (legal questions via the chat) | ❌ (via the chat) |
+| Chat | ✅ | ✅ | ✅ (no tender / portfolio tools) |
+| Historique (audit) | ✅ | ❌ | ❌ |
+
 ## Endpoints
 | Method + path | Roles | Body / query → response |
 |---|---|---|
 | `GET /health` | all | → `{status}` |
 | `POST /auth/login` | public | `{email, password}` → `{token, user: Me}` |
 | `GET /me` | logged in | → `Me {id, name, email, role, permissions[]}` |
-| `GET /tenders` | all | `?stage=&nature=&q=` → page of `TenderSummary` |
-| `GET /tenders/{id}` | all | → `Tender` with `lots[]`, `events[]`, `milestones[]` |
+| `GET /tenders` | `SUPER_ADMIN`, `ADMIN_DG` | `?stage=&nature=&q=` → page of `TenderSummary` |
+| `GET /tenders/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | → `Tender` with `lots[]`, `events[]`, `milestones[]` |
 | `POST /tenders`, `PATCH /tenders/{id}` | `SUPER_ADMIN` | tender fields → `Tender` |
 | `POST /kb/import-excel` | `SUPER_ADMIN` | multipart `file` → `{run_id, snapshot_date, counts: {tenders, launched, lots, events, projects}, warnings[]}` |
-| `GET /kb/sources` | all | `?rank=&status=` → page of `LegalDoc` |
-| `GET /kb/sources/{id}` | all | → `LegalDoc` with `text` |
+| `GET /kb/sources` | `SUPER_ADMIN` | `?rank=&status=` → page of `LegalDoc` |
+| `GET /kb/sources/{id}` | `SUPER_ADMIN` | → `LegalDoc` with `text` |
 | `POST /kb/sources` | `SUPER_ADMIN` | `LegalDoc` fields → `LegalDoc` (`DRAFT`) |
 | `POST /kb/sources/{id}/publish` | `SUPER_ADMIN` | → `LegalDoc` (`PUBLISHED`; the doc in `replaces_id` becomes `MODIFIE`) |
-| `GET /kb/search` | all | `?q=&k=` → `{items: LegalHit[]}` (PUBLISHED sources only; `[]` if nothing relevant) |
-| `GET /kb/articles/{n}` | all | → `LegalHit` (decree article n, 404 if not published) |
+| `GET /kb/search` | `SUPER_ADMIN` | `?q=&k=` → `{items: LegalHit[]}` (PUBLISHED sources only; `[]` if nothing relevant) |
+| `GET /kb/articles/{n}` | `SUPER_ADMIN` | → `LegalHit` (decree article n, 404 if not published) |
 | `POST /kb/reindex` | `SUPER_ADMIN` | → 202 (also automatic after each publish) |
 | `GET /projects` | all | `?type=&status=&q=` → page of `ProjectSummary` |
 | `GET /projects/{id}` | all | → `Project` with `milestones[]` |
 | `POST /projects`, `PATCH /projects/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | → `Project` |
 | `POST /projects/{id}/milestones` | `SUPER_ADMIN`, `ADMIN_DG` | `{title, deadline?, rule_id?, trigger_date?, responsible_id?}` → `Milestone` |
 | `POST /milestones/{id}/extend` | `SUPER_ADMIN`, `ADMIN_DG` | `{new_deadline, reason, document_ref}` → `Milestone` |
-| `GET /deadline-rules` | all | → `DeadlineRule[]` |
+| `GET /deadline-rules` | `SUPER_ADMIN`, `ADMIN_DG` | → `DeadlineRule[]` |
 | `POST /deadline-rules/{id}/activate` | `SUPER_ADMIN` | `{note_ref, note_date}` → `DeadlineRule` (only `INTERNE_AFI` rules) |
-| `GET /tasks` | all (`AGENT_AFI`: own only) | `?mine=1&status=` → page of `Task` |
+| `GET /tasks` | `ADMIN_DG`, `AGENT_AFI` (own only) | `?mine=1&status=` → page of `Task` |
 | `POST /tasks` | `ADMIN_DG` | `{entity_type, entity_id, assigned_to (AGENT_AFI), title?, priority, due_date, instructions}` → `Task` |
 | `PATCH /tasks/{id}` | `ADMIN_DG`, assigned `AGENT_AFI` | `{status?, result?}` → `Task` |
 | `POST /declarations` | `AGENT_AFI`, `SUPER_ADMIN` | `{milestone_id, description, attachments: [{name, ref}]}` → `Declaration` |
@@ -97,14 +113,14 @@ deadline: alerts continue until `APPROVED`.
 | `POST /declarations/{id}/send` | assigned `AGENT_AFI` | → `Declaration` (`PENDING_SUPER_ADMIN_APPROVAL`) |
 | `POST /declarations/{id}/decision` | `SUPER_ADMIN` | `{decision, comment}` → `Declaration` |
 | `POST /declarations/{id}/publish` | `SUPER_ADMIN` | → `Declaration` |
-| `GET /alerts` | all | `?level=&status=&project_id=&tender_id=&category=` → page of `Alert` (most late first) |
+| `GET /alerts` | all (`AGENT_AFI`: project alerts only, no tender alerts) | `?level=&status=&project_id=&tender_id=&category=` → page of `Alert` (most late first) |
 | `POST /alerts/recompute` | `SUPER_ADMIN`, `ADMIN_DG` | → `{created, closed}` |
 | `PATCH /alerts/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | `{status, comment?}` → `Alert` (`CLOSED` refused 409 while the milestone is open on that deadline) |
-| `GET /dashboard/summary` | all | → `DashboardSummary` |
+| `GET /dashboard/summary` | `SUPER_ADMIN`, `ADMIN_DG` | → `DashboardSummary` |
 | `POST /tools/threshold-check` | all | `{nature: TRAVAUX\|ETUDES_INFO\|FOURNITURES_INFO\|FOURNITURES\|ETUDES, amount_ttc}` → `ThresholdResult` |
 | `GET /users` | `SUPER_ADMIN`, `ADMIN_DG` | `?role=` → `UserRef[]` (DG picks an agent) |
 | `GET /audit` | `SUPER_ADMIN` | `?entity_type=&entity_id=&action=` → page of `AuditEntry` |
-| `POST /chat` | logged in | `{message (≤500), history: {role: user\|assistant, content}[] (≤20), lang?: fr\|ar\|tn\|en}` → SSE `token` events `{text}`, then `final` (`ChatFinal`). Read-only tools: portfolio_summary, list_tenders, tender_status, late_items, project_status, pending_declarations, declaration_details, threshold_check, purchase_guide (purchase need → nature, TTC total computed by code, procedure art. 5 / 50–51 / 41–53, commission, steps, art. 9 warning; asks for the amount, never guesses a price), search_legal, get_decree_article, deadline_rules. An AGENT_AFI sees only their own declarations. Each answer → `chat_log` |
+| `POST /chat` | logged in | `{message (≤500), history: {role: user\|assistant, content}[] (≤20), lang?: fr\|ar\|tn\|en}` → SSE `token` events `{text}`, then `final` (`ChatFinal`). Read-only tools: portfolio_summary, list_tenders, tender_status, late_items, project_status, pending_declarations, declaration_details, threshold_check, purchase_guide (purchase need → nature, TTC total computed by code, procedure art. 5 / 50–51 / 41–53, commission, steps, art. 9 warning; asks for the amount, never guesses a price), search_legal, get_decree_article, deadline_rules. An AGENT_AFI sees only their own declarations and is not offered (nor allowed to run) portfolio_summary, list_tenders, tender_status; late_items gives them project alerts only and purchase_guide no AFI plan lines. Each answer → `chat_log` |
 
 ## Shapes
 ```ts

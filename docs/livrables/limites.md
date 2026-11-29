@@ -32,7 +32,15 @@ Ce document dit ce que MAJED ne fait pas encore, ce qui reste à confirmer par l
 | Moteur IA | Modèle hébergé à l'extérieur (OpenRouter, Gemma 4 31B). | À valider par l'AFI pour les données sensibles (voir § 3). Seuls les champs utiles sont envoyés. |
 | Exploitation | SQLite, un seul serveur ; sans `AUTH_SECRET` fixé, les sessions expirent à chaque redémarrage de l'API. | Fixer `AUTH_SECRET` et prévoir sauvegardes et chiffrement avant tout usage réel. |
 
-## 3. Décisions à prendre par l'AFI
+## 3. Accès par rôle (choix de cette version)
+
+- Super Admin : décisions et administration (approbations, base juridique, règles, import Excel, audit).
+- Admin Expert DG : pilotage (appels d'offres, retards, projets, affectation des tâches).
+- Agent AFI : son travail (ses tâches, ses déclarations, les projets et leurs alertes) ; pas d'accès au plan des
+  appels d'offres ni à la base juridique (il pose ses questions juridiques au chat).
+Ce découpage va au-delà du document d'équipe (qui ouvrait la lecture à tous) : à valider par l'AFI.
+
+## 4. Décisions à prendre par l'AFI
 
 Ces règles ne sont pas inventées : elles sont paramétrables ou marquées « décision en attente ».
 
@@ -42,7 +50,7 @@ Document d'équipe (§ 9) :
 2. Étapes et pièces justificatives exactes du suivi d'un projet Entrepreneur. (aujourd'hui : étapes libres saisies par la DG)
 3. Étapes et obligations exactes du suivi d'un projet Investisseur. (idem)
 4. Qui reçoit les alertes T-5, T et T+5 : tous les utilisateurs habilités ou seulement les personnes concernées ?
-   (aujourd'hui : visibles par tous les utilisateurs connectés, avec le responsable indiqué)
+   (aujourd'hui : Super Admin et DG voient toutes les alertes, l'agent seulement celles des projets)
 5. Quelles informations sur l'ouverture, l'évaluation et l'attribution existent réellement dans les fichiers AFI ?
 6. Quelles données Excel existent et avec quelle structure ? (aujourd'hui : feuille « آجال الصفقات » du tableau 2026)
 7. Procédure officielle de validation et de publication des documents préparés par MAJED.
@@ -58,9 +66,9 @@ Cahier des charges (§ XIV) :
 15. Systèmes sources des dates, montants, engagements, paiements, garanties et avancements.
 16. Politique de confidentialité et moteurs IA autorisés pour les données sensibles.
 
-## 4. Où vérifier
+## 5. Où vérifier
 
-- Tests automatiques : `backend/tests/` (91 tests ; les 14 tests d'acceptation du document d'équipe sont listés
+- Tests automatiques : `backend/tests/` (106 tests ; les 14 tests d'acceptation du document d'équipe sont listés
   avec leur test dans `PROGRESS.md`, étape 7).
 - Contrat d'API et énumérations : `docs/MAJED_contract.md`.
 - Plan et écarts assumés : `docs/MAJED_PLAN_4H.md`, `PROGRESS.md`.

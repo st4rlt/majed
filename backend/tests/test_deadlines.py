@@ -91,9 +91,9 @@ def make_milestone(client, users, deadline="2026-12-10") -> tuple[int, int]:
     return pid, mid
 
 
-def alerts(client, users, **q) -> list[dict]:
+def alerts(client, users, role=AG, **q) -> list[dict]:
     qs = "&".join(f"{k}={v}" for k, v in q.items())
-    return client.get(f"/alerts?page_size=200&{qs}", headers=h(users, AG)).json()["items"]
+    return client.get(f"/alerts?page_size=200&{qs}", headers=h(users, role)).json()["items"]
 
 
 def recompute(client, users) -> dict:
@@ -147,27 +147,29 @@ def test_real_excel_evaluation_delays(client, users, on_day) -> None:
     with open(XLSX, "rb") as f:
         assert client.post("/kb/import-excel", headers=h(users, SA),
                            files={"file": ("as .xlsx", f)}).status_code == 200
-    late = [a for a in alerts(client, users, level="T") if a["rule"]["code"] == "EVALUATION_REF_60"]
+    late = [a for a in alerts(client, users, DG, level="T") if a["rule"]["code"] == "EVALUATION_REF_60"]
     by_ref = {a["tender"]["ref"]: a for a in late}
     assert set(by_ref) == {"11/2026", "12/2026"}
+    assert not alerts(client, users, level="T")  # the agent follows projects: tender alerts are not shown to them
     assert by_ref["11/2026"]["days_late"] == 29 and by_ref["12/2026"]["days_late"] == 15  # 89 / 75 days - 60
     assert by_ref["11/2026"]["rule"]["category"] == "REGLEMENTAIRE"
     assert "délai maximum de référence" in by_ref["11/2026"]["calculation"]
     # reminders J120-45 are management indicators, never "late"
-    rappel = [a for a in alerts(client, users) if a["rule"]["code"] == "RAPPEL_J120_MOINS_45"]
+    rappel = [a for a in alerts(client, users, DG) if a["rule"]["code"] == "RAPPEL_J120_MOINS_45"]
     assert rappel and all(a["days_late"] == 0 and a["rule"]["category"] == "INDICATIF" for a in rappel)
     # the internal 15-day rule is inactive: no alert until a DG note is validated
-    assert not [a for a in alerts(client, users) if a["rule"]["category"] == "INTERNE_AFI"]
+    assert not [a for a in alerts(client, users, DG) if a["rule"]["category"] == "INTERNE_AFI"]
     rid = next(r["id"] for r in client.get("/deadline-rules", headers=h(users, SA)).json()
                if r["code"] == "EVALUATION_INTERNE_15")
     client.post(f"/deadline-rules/{rid}/activate", headers=h(users, SA),
                 json={"note_ref": "Note DG n° 3/2026", "note_date": "2026-11-10"})
-    internal = {a["tender"]["ref"]: a for a in alerts(client, users, category="INTERNE_AFI", level="T")}
+    internal = {a["tender"]["ref"]: a for a in alerts(client, users, DG, category="INTERNE_AFI", level="T")}
     assert set(internal) == {"11/2026", "12/2026"}
     assert internal["11/2026"]["deadline"] == "2026-09-09"  # 19/08 + 15 working days
     assert "délai interne AFI" in internal["11/2026"]["calculation"]
     assert "Note DG n° 3/2026" in internal["11/2026"]["calculation"]
     # dashboard
-    dash = client.get("/dashboard/summary", headers=h(users, AG)).json()
+    assert client.get("/dashboard/summary", headers=h(users, AG)).status_code == 403  # portfolio: managers only
+    dash = client.get("/dashboard/summary", headers=h(users, DG)).json()
     assert dash["tenders_by_stage"]["EVALUATION"] == 2 and dash["projects_by_type"]["ENTREPRENEUR"] == 15
     assert dash["data_as_of"] == "2026-11-16" and dash["alerts"]["T"] >= 4

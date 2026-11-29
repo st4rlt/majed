@@ -50,6 +50,11 @@ PERMISSIONS: dict[Role, list[str]] = {
     ],
 }
 
+# Who may open what (same matrix as the frontend menu, docs/MAJED_contract.md "Pages by role"):
+# Super Admin = decisions + administration, DG = steering, agent = own work (tasks, declarations, projects).
+MANAGERS = (Role.SUPER_ADMIN, Role.ADMIN_DG)
+TASK_ROLES = (Role.ADMIN_DG, Role.AGENT_AFI)
+
 # ---------- passwords and tokens ----------
 
 _runtime_secret = secrets.token_hex(32)

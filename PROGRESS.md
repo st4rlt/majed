@@ -233,6 +233,24 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 - Browser check on a DB copy with test passwords (real DB untouched): Super Admin → agent → DG, chat emptied,
   role tiles, /audit refused for the agent and the DG, cross-tab reload.
 
+## Pages by role — done (one dashboard and menu per role)
+- Matrix ("Pages by role" in `docs/MAJED_contract.md`): Super Admin = decisions + administration, DG = steering,
+  agent = own work.
+- Server:
+  - Super Admin and DG only: tenders, portfolio summary, deadline rules.
+  - Super Admin only: legal base routes (sources, search, articles).
+  - DG and agent only: tasks.
+  - The agent gets project alerts only.
+- Chat: the agent is not offered (and cannot run) the tender / portfolio tools; `late_items` gives them project
+  alerts only and `purchase_guide` no AFI plan lines. The chat still answers legal questions for everyone.
+- Frontend:
+  - `NAV` has `roles` (who may open a page) and `menu` (who sees it).
+  - Three dashboards: "Décisions et administration" (Super Admin), "Pilotage" (DG), "Mon travail" (agent).
+  - The hub is limited to each role's menu.
+  - `/knowledge?tab=` opens a tab.
+- Tests: `tests/test_roles.py` (page data per role, agent alerts, chat tools); older tests read as the right role.
+- Browser check on a DB copy: each role sees its own dashboard and menu; refused pages show the refusal.
+
 ## Step 7 — Freeze — done
 - Checks: pytest 91 passed; `tsc` OK; `eslint` OK; `npm run build` OK (17 routes).
 - Limits page and decisions pending AFI: `docs/livrables/limites.md` (team doc § 9, spec § XIV).

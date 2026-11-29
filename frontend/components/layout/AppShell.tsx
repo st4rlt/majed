@@ -15,22 +15,35 @@ import { useTx } from "@/lib/labels";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
-export const NAV: { href: string; key: TKey; icon: IconName; roles?: Role[] }[] = [
+// Pages by role — same matrix as the server (docs/MAJED_contract.md "Pages by role"):
+//   SUPER_ADMIN = decisions + administration, ADMIN_DG = steering, AGENT_AFI = own work.
+// `roles`: who may open the page (the server refuses the data to the others).
+// `menu`: who sees it in the menu and the hub, when narrower (the Super Admin can still open a project or an
+// alert from a declaration under review, but these are not his daily pages).
+const SA: Role = "SUPER_ADMIN";
+const DG: Role = "ADMIN_DG";
+const AG: Role = "AGENT_AFI";
+export const NAV: { href: string; key: TKey; icon: IconName; roles?: Role[]; menu?: Role[] }[] = [
   { href: "/dashboard", key: "nav.dashboard", icon: "dashboard" },
-  { href: "/tenders", key: "nav.tenders", icon: "folder" },
-  { href: "/projects", key: "nav.projects", icon: "factory" },
+  { href: "/tenders", key: "nav.tenders", icon: "folder", roles: [SA, DG] },
+  { href: "/projects", key: "nav.projects", icon: "factory", menu: [DG, AG] },
   { href: "/declarations", key: "nav.declarations", icon: "clipboard" },
-  { href: "/tasks", key: "nav.tasks", icon: "check", roles: ["ADMIN_DG", "AGENT_AFI"] },
-  { href: "/alerts", key: "nav.alerts", icon: "bell" },
-  { href: "/knowledge", key: "nav.knowledge", icon: "scale" },
+  { href: "/tasks", key: "nav.tasks", icon: "check", roles: [DG, AG] },
+  { href: "/alerts", key: "nav.alerts", icon: "bell", menu: [DG, AG] },
+  { href: "/knowledge", key: "nav.knowledge", icon: "scale", roles: [SA] },
   { href: "/chat", key: "nav.chat", icon: "chat" },
-  { href: "/audit", key: "nav.audit", icon: "history", roles: ["SUPER_ADMIN"] },
+  { href: "/audit", key: "nav.audit", icon: "history", roles: [SA] },
 ];
 
-/** May `role` open `path`? Same rule as the menu (the server checks every call anyway). */
+/** May `role` open `path`? (the server checks every call anyway) */
 export function canOpen(path: string, role: Role): boolean {
   const item = NAV.find((n) => path === n.href || path.startsWith(`${n.href}/`));
   return !item?.roles || item.roles.includes(role);
+}
+
+/** Menu entries of `role`. */
+export function menuFor(role: Role) {
+  return NAV.filter((n) => (!n.roles || n.roles.includes(role)) && (!n.menu || n.menu.includes(role)));
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -48,7 +61,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }, [ready, me, router, path]);
 
   if (!ready || !me) return <LoadingState className="h-full" />;
-  const items = NAV.filter((n) => !n.roles || n.roles.includes(me.role));
+  const items = menuFor(me.role);
   const hub = path === "/dashboard"; // the dashboard shows every link around the robot: no sidebar there
 
   return (

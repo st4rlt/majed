@@ -21,7 +21,7 @@ from agent.guards import number_guard, topic_guard
 from agent.language import detect, reply_instruction
 from agent.llm import get_llm
 from agent.prompts import FALLBACK, REFUSAL, SOURCE_WORD, VERSION_WARNING, system_prompt, text_lang
-from agent.tools import CURRENT_USER, DB_ERROR, LEGAL_TOOLS, NOT_FOUND, TOOLS
+from agent.tools import CURRENT_USER, DB_ERROR, LEGAL_TOOLS, NOT_ALLOWED, NOT_FOUND, TOOLS, tools_for
 from app.clock import today
 from app.config import get_settings
 
@@ -43,7 +43,7 @@ class State(TypedDict):
 
 
 def _llm():
-    return get_llm().bind_tools(TOOLS)
+    return get_llm().bind_tools(tools_for(CURRENT_USER.get().get("role")))
 
 
 def guard_node(state: State) -> dict:
@@ -136,7 +136,7 @@ def collect(tool_msgs: list[ToolMessage]) -> tuple[list[str], list[dict], list[s
     decree = False
     for m in tool_msgs:
         content = _text(m.content)
-        if content.startswith((NOT_FOUND, DB_ERROR)):
+        if content.startswith((NOT_FOUND, DB_ERROR, NOT_ALLOWED)):
             continue
         labels.update(x for x in re.findall(r'"label": "(\w+)"', content) if x in LABELS)
         if m.name in LEGAL_TOOLS:

@@ -2,6 +2,7 @@
 // Knowledge base: legal sources (publish = SUPER_ADMIN), search in the published texts, deadline rules
 // (activate an internal AFI rule only with a validated DG note), art. 50 threshold tool, Excel import.
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -22,7 +23,8 @@ type Tab = "search" | "sources" | "rules" | "threshold" | "import";
 export default function KnowledgePage() {
   const tx = useTx();
   const role = useRole();
-  const [tab, setTab] = useState<Tab>("search");
+  const asked = useSearchParams().get("tab") as Tab | null;
+  const [tab, setTab] = useState<Tab>(asked && ["search", "sources", "rules", "threshold", "import"].includes(asked) ? asked : "search");
   const tabs: [Tab, string][] = [
     ["search", tx("Recherche juridique", "بحث قانوني")],
     ["sources", tx("Sources", "المصادر")],

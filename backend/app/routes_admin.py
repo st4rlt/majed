@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api_utils import Paging, get_or_404, paginate, snapshot
 from app.audit import audit
-from app.auth import current_user, require_role
+from app.auth import MANAGERS, current_user, require_role
 from app.db import get_db, new_session
 from app.deadlines import compute_alerts
 from app.enums import DeadlineCategory, PublishStatus, Role, SourceRank, SourceStatus
@@ -35,7 +35,7 @@ class ActivateIn(BaseModel):
 
 
 @router.get("/deadline-rules")
-def list_rules(db: Session = Depends(get_db), _: User = Depends(current_user)) -> list[dict]:
+def list_rules(db: Session = Depends(get_db), _: User = Depends(require_role(*MANAGERS))) -> list[dict]:
     return [rule_out(r) for r in db.scalars(select(DeadlineRule).order_by(DeadlineRule.id))]
 
 
@@ -73,7 +73,7 @@ class LegalDocIn(BaseModel):
 @router.get("/kb/sources")
 def list_sources(rank: Optional[SourceRank] = None, status: Optional[SourceStatus] = None,
                  publish_status: Optional[PublishStatus] = None, paging: Paging = Depends(),
-                 db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+                 db: Session = Depends(get_db), _: User = Depends(require_role(Role.SUPER_ADMIN))) -> dict:
     stmt = select(LegalDoc)
     if rank:
         stmt = stmt.where(LegalDoc.rank == rank)
@@ -85,7 +85,7 @@ def list_sources(rank: Optional[SourceRank] = None, status: Optional[SourceStatu
 
 
 @router.get("/kb/sources/{doc_id}")
-def get_source(doc_id: int, db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+def get_source(doc_id: int, db: Session = Depends(get_db), _: User = Depends(require_role(Role.SUPER_ADMIN))) -> dict:
     return legal_doc_out(get_or_404(db, LegalDoc, doc_id, "Source"), with_text=True)
 
 
@@ -139,12 +139,12 @@ def reindex(background: BackgroundTasks, _: User = Depends(require_role(Role.SUP
 
 @router.get("/kb/search")
 def kb_search(q: str = Query(min_length=2, max_length=500), k: int = Query(5, ge=1, le=20),
-              _: User = Depends(current_user)) -> dict:
+              _: User = Depends(require_role(Role.SUPER_ADMIN))) -> dict:
     return {"items": legal_search.search_legal(q, k)}
 
 
 @router.get("/kb/articles/{number}")
-def kb_article(number: int, db: Session = Depends(get_db), _: User = Depends(current_user)) -> dict:
+def kb_article(number: int, db: Session = Depends(get_db), _: User = Depends(require_role(Role.SUPER_ADMIN))) -> dict:
     hit = legal_search.get_article(db, number)
     if hit is None:
         raise HTTPException(404, detail=f"Article {number} non publié dans la base juridique")
