@@ -105,7 +105,7 @@ def reply_instruction(lang: str, script: str) -> str:
         return f"LANGUAGE: reply in {name} written in Arabic letters, like the user."
     if lang == "ar":
         return "LANGUAGE: reply in Modern Standard Arabic, Arabic letters."
-    return f"LANGUAGE: reply in {name}. Keep zone names as written in the tools."
+    return f"LANGUAGE: reply in {name}. Keep references, names and article numbers as written in the tools."
 
 
 # ---------- arabizi -> Arabic letters (for search; rough but consistent) ----------

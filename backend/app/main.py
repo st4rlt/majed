@@ -16,6 +16,7 @@ from app import legal_search
 from app.deadlines import compute_alerts
 from app.routes_admin import router as admin_router
 from app.routes_alerts import router as alerts_router
+from app.routes_chat import router as chat_router
 from app.routes_projects import router as projects_router
 from app.routes_tenders import router as tenders_router
 from app.routes_workflow import router as workflow_router
@@ -49,6 +50,7 @@ app.include_router(projects_router)
 app.include_router(admin_router)
 app.include_router(workflow_router)
 app.include_router(alerts_router)
+app.include_router(chat_router)
 
 
 @app.exception_handler(HTTPException)

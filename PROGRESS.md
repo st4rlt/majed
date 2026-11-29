@@ -10,7 +10,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | 3 | Declarations workflow + tasks | ✅ done |
 | 4 | Deadline engine, alerts, art. 50 | ✅ done |
 | K | Legal knowledge base (decree + ONMP) | ✅ done (2 ONMP PDFs need OCR, 2018-416 missing) |
-| 5 | MAJED chat on real data | not started |
+| 5 | MAJED chat on real data | ✅ done |
 | F1–F5 | Frontend | F0 shell done |
 | 6–7 | Integration, demo, freeze | not started |
 
@@ -139,6 +139,21 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 - Eval now 26 questions (6 on the guides, ar / fr / tn): 26/26 in the top 3. 59 tests pass.
 - Real DB: `python -X utf8 -m scripts.build_kb` loaded 194 articles + 15 spec sections + 6 guides as drafts; index empty until published with
   `--by` (no SUPER_ADMIN account in `.env` yet).
+
+## Step 5 — done
+- `agent/graph.py` (Dalila pattern): topic_guard → agent ⇄ tools (≤ 4 rounds) → number_guard (one retry, then a
+  fixed fallback). After the graph, plain code adds labels (from tool results / "Recommandation IA :"), sources,
+  a citation line when a legal tool was used but no article / page is quoted, and the "version consolidée"
+  warning whenever the 2014 decree text was used.
+- `agent/tools.py`: 11 read-only tools on the real DB and the legal index; deadlines, delays and art. 50 come
+  from `app.deadlines` / `app.thresholds`, never from the LLM. An AFI agent sees only their own declarations.
+  Tools never raise (error code to the agent) and run one at a time on the DB (lock: parallel tool calls).
+- `agent/prompts.py`: short system prompt (rules 1–9), fixed refusal / fallback / warning texts in fr / ar / tn / en.
+- `POST /chat` (SSE `token` then `final`), every answer saved in `chat_log`. No raw error reaches the user.
+- Smoke run with the real Gemma 4 on the imported sheet: late tenders → AO 11/2026 (29 days) and AO 12/2026
+  (15 days) against art. 8, labelled VALIDE; 450 000 DT works → eligible, art. 50 cited + version warning;
+  Tunisian question answered in Tunisian; "15 jours légal ?" → internal AFI delay, inactive (not legal).
+- 11 chat tests with a scripted fake LLM (no network). 70 tests pass.
 
 ## Run
 ```

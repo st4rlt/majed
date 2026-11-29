@@ -104,7 +104,7 @@ deadline: alerts continue until `APPROVED`.
 | `POST /tools/threshold-check` | all | `{nature: TRAVAUX\|ETUDES_INFO\|FOURNITURES_INFO\|FOURNITURES\|ETUDES, amount_ttc}` → `ThresholdResult` |
 | `GET /users` | `SUPER_ADMIN`, `ADMIN_DG` | `?role=` → `UserRef[]` (DG picks an agent) |
 | `GET /audit` | `SUPER_ADMIN` | `?entity_type=&entity_id=&action=` → page of `AuditEntry` |
-| `POST /chat` | logged in | `{message (≤500), history (≤20), lang?}` → SSE `token` events `{text}`, then `final` |
+| `POST /chat` | logged in | `{message (≤500), history: {role: user\|assistant, content}[] (≤20), lang?: fr\|ar\|tn\|en}` → SSE `token` events `{text}`, then `final` (`ChatFinal`). Read-only tools: portfolio_summary, list_tenders, tender_status, late_items, project_status, pending_declarations, declaration_details, threshold_check, search_legal, get_decree_article, deadline_rules. An AGENT_AFI sees only their own declarations. Each answer → `chat_log` |
 
 ## Shapes
 ```ts
@@ -167,7 +167,8 @@ DashboardSummary { tenders_by_stage: Record<AoStage, number>, projects_by_type: 
                    late_milestones, pending_declarations, pending_approvals,
                    alerts: Record<AlertLevel, number> /* OPEN only */, tenders_in_plan_not_launched,
                    data_as_of: date|null /* date written in the imported sheet */, updated_at }
-ChatFinal     { message, lang, script, labels: AnswerLabel[], sources: {title, ref, url|null}[], log_id }
+ChatFinal     { message, lang, script /* latin|arabic */, labels: AnswerLabel[], sources: {title, ref, url|null}[],
+                log_id /* success=false answers (LLM down, unchecked number) are a fixed fallback text */ }
 AuditEntry    { id, user: {id,name}|null, action, entity_type, entity_id, before_after: {before, after}|null, created_at }
 ```
 

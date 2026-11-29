@@ -321,3 +321,18 @@ class Decision(Base):
     decision: Mapped[DecisionKind] = mapped_column(_enum(DecisionKind))
     comment: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatLog(Base):
+    """One chat turn (question, answer, labels, sources). success=False = unanswered, to review."""
+    __tablename__ = "chat_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("user.id"), nullable=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    lang: Mapped[str] = mapped_column(String(8))
+    labels: Mapped[list[str]] = mapped_column(JSON, default=list)
+    sources: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    success: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
