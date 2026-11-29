@@ -13,7 +13,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | 5 | MAJED chat on real data | ✅ done |
 | F1–F5 | Frontend + 3D bot | ✅ done (build OK; logged-in pages to check in the browser) |
 | 6 | Integration, end-to-end demo run | ✅ done (KB to publish on the real DB) |
-| 7 | Freeze | not started |
+| 7 | Freeze | ✅ done (demo rehearsal with the team still to do) |
 
 ## Step 0 — done
 - Git repo (`main`, local only, not pushed). `.gitignore`: `.env`, `data/*.db`, scanned PDFs, venv, node_modules.
@@ -218,6 +218,45 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   - Purchase words added to topic_guard.
 - Tests: `tests/test_purchase.py` covers classification, no amount, procedure at the bounds and the chat wiring.
   Real model: `python -X utf8 -m scripts.demo_chat --purchase`.
+
+## Fix — user switch and RBAC in the UI — done
+- Problem: after logout and login as another user, the chat (one shared store) kept the previous user's
+  conversation; another tab changing the token left the old user on screen; every role saw almost the same
+  menu and hub.
+- Fix:
+  - The chat is cleared when the user changes, and pages are rebuilt per user (keyed by user id).
+  - A token change in another tab reloads this tab.
+  - Tasks are hidden for the Super Admin; a page a role cannot open shows "Page non autorisée pour votre rôle".
+  - The hub is ordered by role: the Super Admin sees approvals first, the DG the overview and tasks, the agent
+    their own tasks and declarations.
+- Server: already checked every write; `test_role_matrix_each_user_gets_their_own_rights` checks it per role.
+- Browser check on a DB copy with test passwords (real DB untouched): Super Admin → agent → DG, chat emptied,
+  role tiles, /audit refused for the agent and the DG, cross-tab reload.
+
+## Step 7 — Freeze — done
+- Checks: pytest 91 passed; `tsc` OK; `eslint` OK; `npm run build` OK (17 routes).
+- Limits page and decisions pending AFI: `docs/livrables/limites.md` (team doc § 9, spec § XIV).
+- Team doc acceptance tests (§ 8):
+
+| # | Scenario | Test |
+|---|---|---|
+| 1 | An agent cannot change a law or publish an official update | ✅ `test_routes::test_agent_forbidden_on_admin_writes`, `test_auth::test_agent_cannot_publish_or_decide` |
+| 2 | The DG assigns a task to an agent | ✅ `test_workflow::test_roles_and_assignment`, `test_e2e_demo` |
+| 3 | Entrepreneur and Investisseur projects have distinct types and data | ✅ `test_routes::test_dg_creates_investor_project_with_milestones`, `test_e2e_demo` |
+| 4 | A declaration is linked to a project and a step | ✅ `test_workflow::test_full_happy_path` |
+| 5 | The agent verifies a declaration and writes a report | ✅ `test_workflow::test_full_happy_path`, `test_e2e_demo` |
+| 6 | The Super Admin approves, rejects or asks for more | ✅ `test_workflow::test_more_info_loop_and_reject_needs_reason` |
+| 7 | A non-approved declaration is not shown as officially validated | ✅ `test_e2e_demo` (milestone stays OPEN), `test_chat::test_agent_sees_only_own_declarations` (DECLARE_NON_VALIDE) |
+| 8 | A T-5 alert is created only once | ✅ `test_deadlines::test_t_minus_5_created_once` |
+| 9 | A T+5 alert is visible to the authorised users concerned | ✅ `test_acceptance::test_9_t_plus_5_visible_to_authorised_users` |
+| 10 | A deadline extension is kept in history and used | ✅ `test_deadlines::test_extension_keeps_history_and_recomputes` |
+| 11 | MAJED answers project questions from the stored data | ✅ `test_chat::test_tender_answer_from_tool_is_labelled`, `test_e2e_demo` (project_status) |
+| 12 | MAJED tells validated from pending information | ✅ `test_chat` (VALIDE / DECLARE_NON_VALIDE labels) |
+| 13 | Analysing a missing document gives sources and names unknown fields | ✅ `test_acceptance::test_13_missing_document_analysis_gives_sources_and_unknowns` |
+| 14 | Sensitive actions appear in the audit history | ✅ `test_routes::test_tender_create_update_audited`, `test_e2e_demo` |
+
+- Still to do by the team: rehearse the demo path twice; the Super Admin publishes the legal texts on the real
+  DB; set `AUTH_SECRET` in `.env` so sessions survive an API restart.
 
 ## Run
 ```
