@@ -115,7 +115,7 @@ def test_dg_creates_investor_project_with_milestones(client, users) -> None:
     m1 = client.post(f"/projects/{pid}/milestones", headers=hd,
                      json={"title": "Dépôt du permis de bâtir", "deadline": "2026-12-31",
                            "responsible_id": users[AG]["id"]}).json()
-    assert m1["calculation"] == "Échéance saisie manuellement" and m1["responsible"]["id"] == users[AG]["id"]
+    assert m1["calculation"] == "Échéance 2026-12-31 saisie manuellement" and m1["responsible"]["id"] == users[AG]["id"]
     # deadline from a rule: art. 72, 20 calendar days
     rid = rule_id(client, users, "AVIS_CM_20")
     m2 = client.post(f"/projects/{pid}/milestones", headers=hd,

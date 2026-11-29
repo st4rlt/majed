@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api_utils import iso
 from app.clock import HOLIDAYS_NOTE, today
-from app.enums import AlertStatus, DayUnit, MilestoneStatus
+from app.enums import AlertStatus, DayUnit, DeadlineCategory, MilestoneStatus
 from app.models import (AiAnalysis, Alert, AuditLog, Decision, Declaration, DeadlineExtension, DeadlineRule, LegalDoc,
                         Milestone, Project, Report, Task, Tender, TenderEvent, TenderLot, User)
 
@@ -37,14 +37,18 @@ def rule_out(r: Optional[DeadlineRule]) -> Optional[dict]:
 def days_late(m: Milestone) -> int:
     if m.status != MilestoneStatus.OPEN or m.deadline is None:
         return 0
+    if m.rule is not None and m.rule.category == DeadlineCategory.INDICATIF:  # a reminder is never "late"
+        return 0
     return max(0, (today() - m.deadline).days)
 
 
 def calculation(m: Milestone) -> Optional[str]:
     """Readable detail of how the deadline was obtained, so users can check it (spec 6.1)."""
     r = m.rule
-    if r is None or m.trigger_date is None:
-        return "Échéance saisie manuellement" if m.deadline else None
+    if r is None:
+        return f"Échéance {iso(m.deadline)} saisie manuellement" if m.deadline else None
+    if m.trigger_date is None:
+        return f"Échéance {iso(m.deadline)} lue dans le tableau de suivi AFI — {r.article or r.category.value}"
     sign = "-" if r.direction == "before" else "+"
     unit = "jours ouvrables" if r.unit == DayUnit.WORKING else "jours calendaires"
     extra = f" ({HOLIDAYS_NOTE})" if r.unit == DayUnit.WORKING else ""

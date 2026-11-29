@@ -8,7 +8,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | 1 | Data model + Excel import | ✅ done |
 | 2 | RBAC routes + CRUD + audit | ✅ done |
 | 3 | Declarations workflow + tasks | ✅ done |
-| 4 | Deadline engine, alerts, art. 50 | not started |
+| 4 | Deadline engine, alerts, art. 50 | ✅ done |
 | K | Legal knowledge base (decree + ONMP) | not started |
 | 5 | MAJED chat on real data | not started |
 | F1–F5 | Frontend | F0 shell done |
@@ -88,6 +88,25 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   declaration was ignored.
 - 40 tests pass (10 new: happy path with full history, illegal moves, roles, visibility, more-info loop,
   self-approval, alerts closed on approval, AI draft, AI failure, task ownership).
+
+## Step 4 — done
+- `app/deadlines.py` (plain Python): builds tender milestones from the sheet dates (art. 8 evaluation 60 days
+  for 120-day validity, internal 15 working days only once activated, J120, J120 - 45), then alerts
+  T-5 / T / T+5 (5 calendar days), unique per milestone + level + deadline, idempotent. A submitted declaration
+  does not stop the delay; only DONE does. Extension → old alerts closed (kept), new ones on the new date.
+  Each alert carries a readable calculation, the rule title, category label, article and version.
+- `app/thresholds.py`: art. 50 ranges read from the PDF (bounds included, to confirm), competent commission
+  (art. 51 commission d'achats vs AO commissions), warning "version consolidée" every time.
+- `app/routes_alerts.py`: `GET /alerts`, `POST /alerts/recompute`, `PATCH /alerts/{id}` (cannot close a live
+  delay by hand), `POST /tools/threshold-check`, `GET /dashboard/summary`.
+- **Real sheet at 16/11/2026:** AO 11/2026 and 12/2026 (89 / 75 days in evaluation) are 29 / 15 days past the
+  art. 8 reference of 60 days → alerts labelled "délai maximum de référence, art. 8". The internal 15 working
+  days gives no alert until the DG note is validated; after activation both show late against it (labelled
+  "délai interne AFI", with the note reference). J120-45 reminders are shown as reminders, not as delays.
+  ⚠️ Plan said "late only against the internal rule": the 60-day art. 8 reference is also passed, so it is
+  shown; the frontend should show the category label next to every alert.
+- 54 tests pass (14 new: every art. 50 bound, commissions, working vs calendar, art. 104 90 + 20, levels,
+  T-5 once, escalation with a submitted declaration, extension history, real-sheet check, dashboard).
 
 ## Run
 ```

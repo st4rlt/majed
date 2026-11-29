@@ -54,6 +54,9 @@ Assigning = `POST /tasks` with `entity_type: "declaration"` (sets `assigned_to`;
 the verifier). A Super Admin cannot decide on a declaration they submitted (409). `REJECT` and `MORE_INFO` need a
 `comment` (≥ 5 chars). `APPROVE` sets the milestone `DONE` and closes its open alerts. One running declaration per
 milestone (a new one only after `REJECTED`).
+Alerts: T-5 / T / T+5 in calendar days around the milestone deadline; `INDICATIF` reminders get one `T`
+alert, never "late". Recomputed at startup, after an import, a milestone change, an extension or a rule
+activation, and by `POST /alerts/recompute`.
 The AI never moves a status. `AI_ANALYSIS` rows are drafts. A submitted declaration does not stop the
 deadline: alerts continue until `APPROVED`.
 
@@ -91,9 +94,9 @@ deadline: alerts continue until `APPROVED`.
 | `POST /declarations/{id}/send` | assigned `AGENT_AFI` | → `Declaration` (`PENDING_SUPER_ADMIN_APPROVAL`) |
 | `POST /declarations/{id}/decision` | `SUPER_ADMIN` | `{decision, comment}` → `Declaration` |
 | `POST /declarations/{id}/publish` | `SUPER_ADMIN` | → `Declaration` |
-| `GET /alerts` | all | `?level=&status=&project_id=` → page of `Alert` |
+| `GET /alerts` | all | `?level=&status=&project_id=&tender_id=&category=` → page of `Alert` (most late first) |
 | `POST /alerts/recompute` | `SUPER_ADMIN`, `ADMIN_DG` | → `{created, closed}` |
-| `PATCH /alerts/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | `{status}` → `Alert` |
+| `PATCH /alerts/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | `{status, comment?}` → `Alert` (`CLOSED` refused 409 while the milestone is open on that deadline) |
 | `GET /dashboard/summary` | all | → `DashboardSummary` |
 | `POST /tools/threshold-check` | all | `{nature: TRAVAUX\|ETUDES_INFO\|FOURNITURES_INFO\|FOURNITURES\|ETUDES, amount_ttc}` → `ThresholdResult` |
 | `GET /users` | `SUPER_ADMIN`, `ADMIN_DG` | `?role=` → `UserRef[]` (DG picks an agent) |
@@ -130,8 +133,10 @@ DeadlineRule  { id, code, title, category: DeadlineCategory, article: string|nul
                 note_ref: string|null, note_date: date|null, comment: string|null }
 DeadlineExtension { id, old_deadline, new_deadline, reason, document_ref, by: {id,name}, at }
 Alert         { id, level: AlertLevel, status: AlertStatus, project: {id,title}|null, tender: {id,ref}|null,
-                milestone: {id,title}, responsible: {id,name}|null, deadline, created_at, days_late,
-                rule: {category, article}|null, calculation: string }
+                milestone: {id,title,status}, responsible: {id,name}|null, deadline, created_at,
+                days_late /* 0 for INDICATIF reminders */,
+                rule: {code, title, category, category_label, article, version}|null,
+                calculation: string /* full readable computation + source + category */ }
 Task          { id, entity_type: "tender"|"project"|"declaration"|"milestone", entity_id, title,
                 assigned_to: {id,name}, assigned_by: {id,name}, priority: Priority, due_date,
                 status: TaskStatus, instructions, result: string|null, created_at }
@@ -149,11 +154,13 @@ LegalDoc      { id, title, ref, article: string|null, rank: SourceRank, status: 
                 replaces_id: number|null, publish_status: PublishStatus, validated_by, created_at,
                 text?: string /* only in GET /kb/sources/{id} */ }
 UserRef       { id, name, email, role: Role, active }
-ThresholdResult { eligible: boolean, range: {min, max}, article: "art. 50", version,
-                  commission: string, warning: string }
+ThresholdResult { eligible: boolean, position: "SOUS_SEUIL"|"DANS_LA_FOURCHETTE"|"AU_DESSUS", nature, nature_label,
+                  amount_ttc, range: {min, max} /* bounds included */, article: "art. 50", version,
+                  explanation, commission: string, warning: string /* always: check the consolidated version */ }
 DashboardSummary { tenders_by_stage: Record<AoStage, number>, projects_by_type: Record<ProjectType, number>,
                    late_milestones, pending_declarations, pending_approvals,
-                   alerts: Record<AlertLevel, number>, updated_at }
+                   alerts: Record<AlertLevel, number> /* OPEN only */, tenders_in_plan_not_launched,
+                   data_as_of: date|null /* date written in the imported sheet */, updated_at }
 ChatFinal     { message, lang, script, labels: AnswerLabel[], sources: {title, ref, url|null}[], log_id }
 AuditEntry    { id, user: {id,name}|null, action, entity_type, entity_id, before_after: {before, after}|null, created_at }
 ```

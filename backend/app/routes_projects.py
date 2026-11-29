@@ -17,6 +17,7 @@ from app.audit import audit
 from app.auth import current_user, require_role
 from app.clock import add_days
 from app.db import get_db
+from app.deadlines import compute_alerts
 from app.enums import MilestoneStatus, ProjectType, Role
 from app.models import DeadlineExtension, DeadlineRule, Milestone, Project, Tender, TenderLot, User
 from app.serializers import milestone_out, project_detail, project_summary
@@ -168,6 +169,7 @@ def add_milestone(project_id: int, body: MilestoneIn, db: Session = Depends(get_
     db.flush()
     audit(db, user.id, "milestone.create", "milestone", m.id, after=snapshot(m, MILESTONE_FIELDS))
     db.commit()
+    compute_alerts(db, user.id)
     return milestone_out(db, m)
 
 
@@ -187,4 +189,5 @@ def extend_milestone(milestone_id: int, body: ExtendIn, db: Session = Depends(ge
           after={"deadline": body.new_deadline.isoformat(), "reason": body.reason,
                  "document_ref": body.document_ref})
     db.commit()
+    compute_alerts(db, user.id)  # alerts of the old deadline closed (kept), new ones computed
     return milestone_out(db, m)

@@ -11,6 +11,7 @@ from app.api_utils import Paging, get_or_404, paginate, snapshot
 from app.audit import audit
 from app.auth import current_user, require_role
 from app.db import get_db
+from app.deadlines import compute_alerts
 from app.enums import DeadlineCategory, PublishStatus, Role, SourceRank, SourceStatus
 from app.models import AuditLog, DeadlineRule, LegalDoc, User
 from app.serializers import audit_out, legal_doc_out, rule_out, user_out
@@ -45,6 +46,7 @@ def activate_rule(rule_id: int, body: ActivateIn, db: Session = Depends(get_db),
     r.active, r.note_ref, r.note_date, r.validated_by = True, body.note_ref, body.note_date, user.id
     audit(db, user.id, "rule.activate", "deadline_rule", r.id, before=before, after=snapshot(r, fields))
     db.commit()
+    compute_alerts(db, user.id)  # the rule now produces milestones and alerts
     return rule_out(r)
 
 

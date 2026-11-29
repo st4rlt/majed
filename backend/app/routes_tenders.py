@@ -14,6 +14,7 @@ from app.audit import audit
 from app.auth import current_user, require_role
 from app.config import get_settings
 from app.db import get_db
+from app.deadlines import compute_alerts
 from app.enums import AoStage, Role, TenderNature
 from app.excel_import import import_workbook
 from app.models import Tender, User
@@ -139,5 +140,6 @@ async def import_excel(file: UploadFile = File(...), db: Session = Depends(get_d
         except Exception as e:  # corrupt file: never show the raw error
             db.rollback()
             raise HTTPException(422, detail="Fichier Excel illisible") from e
+    compute_alerts(db, user.id)
     return {"run_id": res.run_id, "snapshot_date": res.snapshot_date.isoformat() if res.snapshot_date else None,
             "counts": res.counts(), "warnings": res.warnings}

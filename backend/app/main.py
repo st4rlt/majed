@@ -12,7 +12,9 @@ from app.auth import router as auth_router
 from app.auth import seed_users
 from app.config import get_settings
 from app.db import create_all, new_session
+from app.deadlines import compute_alerts
 from app.routes_admin import router as admin_router
+from app.routes_alerts import router as alerts_router
 from app.routes_projects import router as projects_router
 from app.routes_tenders import router as tenders_router
 from app.routes_workflow import router as workflow_router
@@ -28,6 +30,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     seed_users()
     with new_session() as db:
         seed_rules(db)
+        compute_alerts(db)  # no scheduler for the demo: at startup + POST /alerts/recompute
     yield
 
 
@@ -43,6 +46,7 @@ app.include_router(tenders_router)
 app.include_router(projects_router)
 app.include_router(admin_router)
 app.include_router(workflow_router)
+app.include_router(alerts_router)
 
 
 @app.exception_handler(HTTPException)
