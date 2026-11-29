@@ -12,7 +12,8 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | K | Legal knowledge base (decree + ONMP) | ✅ done (2 ONMP PDFs need OCR, 2018-416 missing) |
 | 5 | MAJED chat on real data | ✅ done |
 | F1–F5 | Frontend + 3D bot | ✅ done (build OK; logged-in pages to check in the browser) |
-| 6–7 | Integration, demo, freeze | not started |
+| 6 | Integration, end-to-end demo run | ✅ done (KB to publish on the real DB) |
+| 7 | Freeze | not started |
 
 ## Step 0 — done
 - Git repo (`main`, local only, not pushed). `.gitignore`: `.env`, `data/*.db`, scanned PDFs, venv, node_modules.
@@ -178,6 +179,28 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   opens the chat drawer; "Suivre la souris" makes it glide after the cursor (spring, leans into the movement,
   never blocks clicks, Esc to stop, remembered). Reduced motion respected; pauses off-screen; no-WebGL badge.
 - `tsc`, `lint`, `next build` OK. `.claude/launch.json`: `majed-api` (8000) + `majed-web` (3001).
+
+## Step 6 — done (integration + demo path)
+- `tests/test_e2e_demo.py`: the demo path over the HTTP API on the real sheet, one account per role (+ a second
+  agent who declares): import (16/11/2026 sheet, 15 projects) → DG dashboard: AO 11/2026 late on the art. 8
+  reference (REGLEMENTAIRE), J120 reminders INDICATIF never "late", internal 15-day rule absent until the Super
+  Admin activates it with a DG note (then labelled INTERNE_AFI, working days) → milestone on the AO 14/2026
+  lot 2 project → declaration (stays OPEN) → DG assigns → agent: review, AI draft (moves nothing, confidence
+  ≤ 0.7), report, send → DG cannot decide (403) → Super Admin approves → milestone DONE, chat tools show VALIDE,
+  nothing pending → chat questions routed to the right tools → Investisseur project with its own steps →
+  audit rows. 71 tests pass.
+- Real model on a copy of the real DB (`scripts/demo_chat.py`, never writes `data/majed.db`):
+  late AOs → AO 11/2026 (42 d) and AO 12/2026 (28 d) late against art. 8, VALIDE; 450 000 DT works → eligible,
+  art. 50 + version warning; same question in Tunisian → answered in Tunisian; pending approvals → none;
+  commission opinion delay → 20 days, art. 72 / 104 (+ art. 168); "15 jours légal ?" → internal AFI, inactive.
+- Browser (Super Admin, real DB): hub, tenders, AO 11/2026 detail, project, alerts render the real data.
+  Next 16 instant-navigation dev warnings switched to opt-in (`experimental.instantInsights`: the logged-in
+  pages load their data in the browser by design).
+- Deviation from the plan, kept on purpose: the plan says the dashboard shows AO 11/2026 late "on the internal
+  15-day rule"; that rule stays inactive until a DG note is validated (hard rule), so the demo shows the art. 8
+  reference first, then the Super Admin activates the internal rule live.
+- Still to do before the demo (human decisions): on the real DB the 215 legal texts are DRAFT, so the chat has no
+  legal passage there. The Super Admin publishes them: `python -X utf8 -m scripts.build_kb --by <super admin e-mail>`.
 
 ## Run
 ```
