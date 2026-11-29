@@ -24,100 +24,124 @@ const SUGGESTIONS: [string, string][] = [
 ];
 
 export default function ChatPanel({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ChatMessages compact={compact} className="flex-1" />
+      <ChatComposer className="border-t border-line bg-surface p-3" />
+    </div>
+  );
+}
+
+/** Message list (with suggestions while empty). Scrolls to the last message. */
+export function ChatMessages({ compact = false, intro = true, className }: { compact?: boolean; intro?: boolean; className?: string }) {
   const tx = useTx();
-  const { messages, busy, send, stop, clear } = useChat();
-  const setMood = useBot((s) => s.setMood);
-  const [text, setText] = useState("");
+  const { messages, send } = useChat();
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
+  return (
+    <div ref={listRef} className={cn("dz-scroll min-h-0 space-y-3 overflow-y-auto p-4", className)} aria-live="polite">
+      {messages.length === 0 && intro && (
+        <div className="space-y-3">
+          <p className="text-sm text-ink-muted">
+            {tx(
+              "Je réponds à partir du tableau de suivi AFI, des données saisies dans MAJED et du décret 2014-1039. Je ne valide, ne signe et ne publie rien.",
+              "أجيب انطلاقا من جدول المتابعة ومعطيات ماجد والأمر عدد 1039 لسنة 2014. لا أصادق ولا أمضي ولا أنشر أي شيء.",
+            )}
+          </p>
+          <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
+            {SUGGESTIONS.map(([fr, ar]) => (
+              <button
+                key={fr}
+                type="button"
+                onClick={() => void send(tx(fr, ar))}
+                className="rounded-md border border-line bg-surface px-3 py-2 text-start text-sm text-ink hover:border-brand-500 hover:bg-brand-50"
+              >
+                {tx(fr, ar)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {messages.map((m) => (
+        <Message key={m.id} m={m} />
+      ))}
+    </div>
+  );
+}
+
+export function useSuggestions(): string[] {
+  const tx = useTx();
+  return SUGGESTIONS.map(([fr, ar]) => tx(fr, ar));
+}
+
+/** Text box + send / stop. Enter sends, Shift+Enter = new line. The bot listens while the user types. */
+export function ChatComposer({ className, onSend, rows = 2, autoFocus, inputId }: { className?: string; onSend?: () => void; rows?: number; autoFocus?: boolean; inputId?: string }) {
+  const tx = useTx();
+  const { messages, busy, send, stop, clear } = useChat();
+  const setMood = useBot((s) => s.setMood);
+  const [text, setText] = useState("");
+
   const submit = () => {
     if (!text.trim() || busy) return;
     void send(text);
     setText("");
+    onSend?.();
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div ref={listRef} className="dz-scroll flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-        {messages.length === 0 && (
-          <div className="space-y-3">
-            <p className="text-sm text-ink-muted">
-              {tx(
-                "Je réponds à partir du tableau de suivi AFI, des données saisies dans MAJED et du décret 2014-1039. Je ne valide, ne signe et ne publie rien.",
-                "أجيب انطلاقا من جدول المتابعة ومعطيات ماجد والأمر عدد 1039 لسنة 2014. لا أصادق ولا أمضي ولا أنشر أي شيء.",
-              )}
-            </p>
-            <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
-              {SUGGESTIONS.map(([fr, ar]) => (
-                <button
-                  key={fr}
-                  type="button"
-                  onClick={() => void send(tx(fr, ar))}
-                  className="rounded-md border border-line bg-surface px-3 py-2 text-start text-sm text-ink hover:border-brand-500 hover:bg-brand-50"
-                >
-                  {tx(fr, ar)}
-                </button>
-              ))}
-            </div>
-          </div>
+    <form
+      className={className}
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <div className="flex items-end gap-2">
+        <Textarea
+          id={inputId}
+          rows={rows}
+          value={text}
+          autoFocus={autoFocus}
+          maxLength={MAX_MESSAGE_CHARS}
+          placeholder={tx("Posez votre question à MAJED (fr, ar, tounsi)…", "اكتب سؤالك لماجد…")}
+          aria-label={tx("Message", "الرسالة")}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (!busy) setMood(e.target.value ? "listening" : "idle");
+          }}
+          onBlur={() => !busy && setMood("idle")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
+        {busy ? (
+          <Button variant="secondary" size="icon" onClick={stop} aria-label={tx("Arrêter", "إيقاف")}>
+            <Icon name="stop" />
+          </Button>
+        ) : (
+          <Button type="submit" size="icon" disabled={!text.trim()} aria-label={tx("Envoyer", "إرسال")}>
+            <Icon name="send" className="rtl:rotate-180" />
+          </Button>
         )}
-        {messages.map((m) => (
-          <Message key={m.id} m={m} />
-        ))}
       </div>
-
-      <form
-        className="border-t border-line bg-surface p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <div className="flex items-end gap-2">
-          <Textarea
-            rows={compact ? 2 : 2}
-            value={text}
-            maxLength={MAX_MESSAGE_CHARS}
-            placeholder={tx("Posez votre question (fr, ar, tounsi)…", "اكتب سؤالك…")}
-            aria-label={tx("Message", "الرسالة")}
-            onChange={(e) => {
-              setText(e.target.value);
-              if (!busy) setMood(e.target.value ? "listening" : "idle");
-            }}
-            onBlur={() => !busy && setMood("idle")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-          />
-          {busy ? (
-            <Button variant="secondary" size="icon" onClick={stop} aria-label={tx("Arrêter", "إيقاف")}>
-              <Icon name="stop" />
-            </Button>
-          ) : (
-            <Button type="submit" size="icon" disabled={!text.trim()} aria-label={tx("Envoyer", "إرسال")}>
-              <Icon name="send" className="rtl:rotate-180" />
-            </Button>
-          )}
-        </div>
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-faint">
-          <span>
-            {text.length}/{MAX_MESSAGE_CHARS}
-          </span>
-          {messages.length > 0 && (
-            <button type="button" onClick={clear} className="hover:text-ink">
-              {tx("Nouvelle conversation", "محادثة جديدة")}
-            </button>
-          )}
-        </div>
-      </form>
-    </div>
+      <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-faint">
+        <span>
+          {text.length}/{MAX_MESSAGE_CHARS}
+        </span>
+        {messages.length > 0 && (
+          <button type="button" onClick={clear} className="hover:text-ink">
+            {tx("Nouvelle conversation", "محادثة جديدة")}
+          </button>
+        )}
+      </div>
+    </form>
   );
 }
 

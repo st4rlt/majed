@@ -70,7 +70,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main className="min-w-0 flex-1 p-4 pb-40 md:p-6 md:pb-40">{children}</main>
       </div>
-      {path !== "/chat" && (
+      {path !== "/chat" && path !== "/dashboard" && (  /* these pages have their own robot + chat */
         <>
           <FloatingBot />
           <ChatDrawer />

@@ -6,6 +6,8 @@ import Badge from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Kpi, Load, PageTitle } from "@/components/ui/Kit";
 import { entityHref, TaskBoard, TaskForm } from "@/components/domain/Tasks";
+import Hub from "@/components/domain/Hub";
+import ChatBar from "@/components/chat/ChatBar";
 import { useAuth } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
 import { declTone, fmtDate, fmtDateTime, levelTone, stageTone, useLabel, useTx } from "@/lib/labels";
@@ -30,8 +32,11 @@ export default function DashboardPage() {
 
   return (
     <>
+      <Hub />
+      <ChatBar />
+      <div id="overview" className="scroll-mt-4" />
       <PageTitle
-        title={tx(`Bonjour ${me.name}`, `مرحبا ${me.name}`)}
+        title={tx("Vue d'ensemble", "نظرة عامة")}
         subtitle={
           sum.data?.data_as_of
             ? tx(`Tableau de suivi AFI daté du ${fmtDate(sum.data.data_as_of, lang)}`, `جدول المتابعة بتاريخ ${fmtDate(sum.data.data_as_of, lang)}`)
