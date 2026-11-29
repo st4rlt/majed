@@ -2,7 +2,7 @@
 import { API_URL } from "./config";
 import type { ApiErrorBody, LoginResult, Me } from "./types";
 
-const TOKEN_KEY = "majed.token";
+export const TOKEN_KEY = "majed.token";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public fields?: string[]) {

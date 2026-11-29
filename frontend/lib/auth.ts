@@ -1,7 +1,7 @@
 "use client";
 // Session store: who is logged in. The UI hides what a role cannot do, but the server checks every role.
 import { create } from "zustand";
-import { getMe, getToken, login as apiLogin, setToken, setUnauthorizedHandler } from "./api";
+import { getMe, getToken, login as apiLogin, setToken, setUnauthorizedHandler, TOKEN_KEY } from "./api";
 import type { Me, Role } from "./types";
 
 interface AuthState {
@@ -37,6 +37,14 @@ export const useAuth = create<AuthState>((set, get) => ({
 }));
 
 setUnauthorizedHandler(() => useAuth.setState({ me: null }));
+
+// Another tab logged in as someone else (or logged out): the token in localStorage is shared, so reload this tab
+// instead of showing one user's screens with another user's token.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === TOKEN_KEY && e.oldValue !== e.newValue) window.location.reload();
+  });
+}
 
 export function useRole(): Role | null {
   return useAuth((s) => s.me?.role ?? null);

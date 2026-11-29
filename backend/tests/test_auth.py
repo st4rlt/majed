@@ -60,3 +60,24 @@ def test_agent_cannot_publish_or_decide() -> None:
     assert "kb.publish" not in agent and "declaration.decide" not in agent and "rule.validate" not in agent
     assert "task.assign" not in agent
     assert "declaration.decide" in PERMISSIONS[Role.SUPER_ADMIN]
+
+
+def test_role_matrix_each_user_gets_their_own_rights(client: TestClient, users: dict) -> None:
+    """Switching users = switching rights: /me follows the token, and each gated route answers by role."""
+    for role, u in users.items():
+        me = client.get("/me", headers=u["headers"]).json()
+        assert me["role"] == role.value and me["id"] == u["id"]
+    sa, dg, ag = (users[r]["headers"] for r in (Role.SUPER_ADMIN, Role.ADMIN_DG, Role.AGENT_AFI))
+    expect = [  # (method, path, body, {role headers: allowed?})
+        ("get", "/audit", None, {"sa": True, "dg": False, "ag": False}),
+        ("get", "/users", None, {"sa": True, "dg": True, "ag": False}),
+        ("post", "/kb/reindex", None, {"sa": True, "dg": False, "ag": False}),
+        ("post", "/alerts/recompute", None, {"sa": True, "dg": True, "ag": False}),
+        ("post", "/tasks", {"entity_type": "declaration", "entity_id": 1, "assigned_to": users[Role.AGENT_AFI]["id"]},
+         {"sa": False, "dg": True, "ag": False}),
+    ]
+    heads = {"sa": sa, "dg": dg, "ag": ag}
+    for method, path, body, allowed in expect:
+        for who, ok in allowed.items():
+            r = getattr(client, method)(path, headers=heads[who], **({"json": body} if body else {}))
+            assert (r.status_code != 403) == ok, (path, who, r.status_code)

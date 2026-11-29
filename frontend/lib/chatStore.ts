@@ -1,6 +1,7 @@
 "use client";
 // One MAJED conversation for the tab, shared by the chat drawer and the /chat page. Drives the bot's mood.
 import { create } from "zustand";
+import { useAuth } from "./auth";
 import { useBot } from "./botStore";
 import { MAX_HISTORY, MAX_MESSAGE_CHARS } from "./config";
 import { useLang } from "./i18n";
@@ -103,3 +104,14 @@ export const useChat = create<ChatState>((set, get) => ({
     set({ busy: false });
   },
 }));
+
+// The conversation belongs to the logged-in user: drop it (and stop any answer) when the user changes.
+let chatOwner = useAuth.getState().me?.id ?? null;
+useAuth.subscribe((st) => {
+  const id = st.me?.id ?? null;
+  if (id === chatOwner) return;
+  chatOwner = id;
+  useChat.getState().clear();
+  useBot.getState().say(null);
+  useBot.getState().setMood("idle");
+});

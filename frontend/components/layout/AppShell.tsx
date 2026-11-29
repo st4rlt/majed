@@ -3,14 +3,15 @@
 // Not logged in -> /login. The sidebar only hides links; the server refuses what a role cannot do.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import AppHeader from "./AppHeader";
 import FloatingBot from "@/components/bot/FloatingBot";
 import ChatDrawer from "@/components/chat/ChatDrawer";
 import { Icon, type IconName } from "@/components/ui/Icons";
-import { LoadingState } from "@/components/ui/States";
+import { ErrorState, LoadingState } from "@/components/ui/States";
 import { useAuth } from "@/lib/auth";
 import { useT, type TKey } from "@/lib/i18n";
+import { useTx } from "@/lib/labels";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
@@ -19,15 +20,22 @@ export const NAV: { href: string; key: TKey; icon: IconName; roles?: Role[] }[] 
   { href: "/tenders", key: "nav.tenders", icon: "folder" },
   { href: "/projects", key: "nav.projects", icon: "factory" },
   { href: "/declarations", key: "nav.declarations", icon: "clipboard" },
-  { href: "/tasks", key: "nav.tasks", icon: "check" },
+  { href: "/tasks", key: "nav.tasks", icon: "check", roles: ["ADMIN_DG", "AGENT_AFI"] },
   { href: "/alerts", key: "nav.alerts", icon: "bell" },
   { href: "/knowledge", key: "nav.knowledge", icon: "scale" },
   { href: "/chat", key: "nav.chat", icon: "chat" },
   { href: "/audit", key: "nav.audit", icon: "history", roles: ["SUPER_ADMIN"] },
 ];
 
+/** May `role` open `path`? Same rule as the menu (the server checks every call anyway). */
+export function canOpen(path: string, role: Role): boolean {
+  const item = NAV.find((n) => path === n.href || path.startsWith(`${n.href}/`));
+  return !item?.roles || item.roles.includes(role);
+}
+
 export default function AppShell({ children }: { children: ReactNode }) {
   const t = useT();
+  const tx = useTx();
   const router = useRouter();
   const path = usePathname();
   const { me, ready, restore } = useAuth();
@@ -71,13 +79,23 @@ export default function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
         )}
-        <main className={cn("min-w-0 flex-1 p-4 md:p-6", hub ? "pb-48 md:pb-48" : "pb-40 md:pb-40")}>{children}</main>
+        {/* keyed by user: logging in as someone else rebuilds every page, nothing of the previous user stays */}
+        <main key={me.id} className={cn("min-w-0 flex-1 p-4 md:p-6", hub ? "pb-48 md:pb-48" : "pb-40 md:pb-40")}>
+          {canOpen(path, me.role) ? (
+            children
+          ) : (
+            <ErrorState
+              title={tx("Page non autorisée pour votre rôle", "هذه الصفحة غير متاحة لدورك")}
+              description={tx(`Connecté en tant que ${t(`role.${me.role}` as TKey)}.`, `متصل بصفة ${t(`role.${me.role}` as TKey)}.`)}
+            />
+          )}
+        </main>
       </div>
       {path !== "/chat" && !hub && (
-        <>
+        <Fragment key={me.id}>
           <FloatingBot />
           <ChatDrawer />
-        </>
+        </Fragment>
       )}
     </div>
   );

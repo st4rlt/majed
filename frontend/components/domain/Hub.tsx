@@ -3,7 +3,7 @@
 // (same list and roles as the sidebar). Ring on wide screens, grid on small ones. Works in RTL: positions
 // use physical `left` and mirror the ring, so the tiles never slide over the robot.
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import Bot from "@/components/bot/Bot";
 import { NAV } from "@/components/layout/AppShell";
 import { Icon } from "@/components/ui/Icons";
@@ -12,7 +12,7 @@ import { useBot } from "@/lib/botStore";
 import { useLang, useT } from "@/lib/i18n";
 import { useTx } from "@/lib/labels";
 import type { DashboardSummary, Task } from "@/lib/shapes";
-import type { Page } from "@/lib/types";
+import type { Page, Role } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import { cn } from "@/lib/cn";
 
@@ -20,6 +20,13 @@ import { cn } from "@/lib/cn";
 const RX = 470;
 const RY = 245;
 const TILE_W = 236;
+
+// Each role sees its own work first (same links as its menu; the server checks every call).
+const ORDER: Record<Role, string[]> = {
+  SUPER_ADMIN: ["/declarations", "/knowledge", "/tenders", "/dashboard", "/projects", "/alerts", "/audit", "/chat"],
+  ADMIN_DG: ["/dashboard", "/tasks", "/projects", "/tenders", "/alerts", "/declarations", "/knowledge", "/chat"],
+  AGENT_AFI: ["/tasks", "/declarations", "/projects", "/alerts", "/tenders", "/knowledge", "/dashboard", "/chat"],
+};
 
 interface Extra {
   value?: number | null;
@@ -35,7 +42,8 @@ export default function Hub() {
   const me = useAuth((s) => s.me)!;
   const { mood, bubble, say } = useBot();
   const sum = useApi<DashboardSummary>("/dashboard/summary");
-  const tasks = useApi<Page<Task>>("/tasks?page_size=200");
+  const tasks = useApi<Page<Task>>(me.role === "SUPER_ADMIN" ? null : "/tasks?page_size=200");
+  const mine = useApi<Page<unknown>>(me.role === "AGENT_AFI" ? "/declarations?page_size=1" : null);
   const projects = useApi<Page<unknown>>("/projects?page_size=1");
   const sources = useApi<Page<unknown>>("/kb/sources?page_size=1");
 
@@ -63,16 +71,34 @@ export default function Hub() {
       say: tx("Les étapes et délais de chaque projet.", "مراحل وآجال كل مشروع."),
       tone: "bg-accent-soft text-accent",
     },
-    "/declarations": {
-      value: s?.pending_declarations ?? null,
-      sub: tx(`en cours · ${s?.pending_approvals ?? 0} à approuver`, `جارية · ${s?.pending_approvals ?? 0} للمصادقة`),
-      say: tx("Déclarer, vérifier, puis le Super Admin décide.", "تصريح، تثبت، ثم يقرر المشرف العام."),
-      tone: "bg-warning-soft text-warning",
-    },
+    "/declarations":
+      me.role === "SUPER_ADMIN"
+        ? {
+            value: s?.pending_approvals ?? null,
+            sub: tx("en attente de votre décision", "في انتظار قرارك"),
+            say: tx("Vous seul approuvez ou rejetez, après le rapport de l'agent.", "أنت وحدك تصادق أو ترفض بعد تقرير العون."),
+            tone: "bg-warning-soft text-warning",
+          }
+        : me.role === "AGENT_AFI"
+          ? {
+              value: mine.data?.total ?? null,
+              sub: tx("qui vous sont confiées", "المسندة إليك"),
+              say: tx("Vérifiez, rédigez le rapport, puis envoyez au Super Admin.", "تثبت، حرر التقرير، ثم أرسل للمشرف العام."),
+              tone: "bg-warning-soft text-warning",
+            }
+          : {
+              value: s?.pending_declarations ?? null,
+              sub: tx(`en cours · ${s?.pending_approvals ?? 0} à approuver`, `جارية · ${s?.pending_approvals ?? 0} للمصادقة`),
+              say: tx("Déclarer, vérifier, puis le Super Admin décide.", "تصريح، تثبت، ثم يقرر المشرف العام."),
+              tone: "bg-warning-soft text-warning",
+            },
     "/tasks": {
       value: openTasks,
-      sub: tx("à traiter", "للإنجاز"),
-      say: tx("Les tâches confiées par la Direction générale.", "المهام المسندة من الإدارة العامة."),
+      sub: me.role === "AGENT_AFI" ? tx("mes tâches à traiter", "مهامي للإنجاز") : tx("ouvertes · affecter un agent", "مفتوحة · إسناد مهمة"),
+      say:
+        me.role === "AGENT_AFI"
+          ? tx("Les tâches que la Direction générale vous a confiées.", "المهام التي أسندتها إليك الإدارة العامة.")
+          : tx("Affectez une vérification à un agent et suivez-la.", "أسند تثبتا إلى عون وتابعه."),
       tone: "bg-success-soft text-success",
     },
     "/alerts": {
@@ -99,7 +125,19 @@ export default function Hub() {
     },
   };
 
-  const items = NAV.filter((n) => !n.roles || n.roles.includes(me.role));
+  const order = ORDER[me.role];
+  const items = NAV.filter((n) => !n.roles || n.roles.includes(me.role)).sort(
+    (a, b) => (order.indexOf(a.href) + 99) % 99 - ((order.indexOf(b.href) + 99) % 99),
+  );
+  const focus: Record<Role, string> = {
+    SUPER_ADMIN: tx("Vos décisions : approbations, publication des textes, import du tableau.", "قراراتك: المصادقة، نشر النصوص، توريد الجدول."),
+    ADMIN_DG: tx("Votre pilotage : retards, affectation des tâches, projets.", "قيادتك: التأخيرات، إسناد المهام، المشاريع."),
+    AGENT_AFI: tx("Votre travail : vos tâches et les déclarations à vérifier.", "عملك: مهامك والتصاريح المطلوب التثبت منها."),
+  };
+
+  useEffect(() => {
+    say(tx(`Bonjour ${me.name} !`, `مرحبا ${me.name}!`), 2500);
+  }, [me.id, me.name, say, tx]);
   const step = 360 / items.length;
 
   const ringPos = (i: number): CSSProperties => {
@@ -161,7 +199,10 @@ export default function Hub() {
     <section aria-label={tx("Accès rapide", "النفاذ السريع")} className="mb-8">
       <h1 className="text-center text-lg font-semibold text-ink">
         {tx(`Bonjour ${me.name}`, `مرحبا ${me.name}`)}
-        <span className="block text-sm font-normal text-ink-muted">{tx("Que voulez-vous suivre aujourd'hui ?", "ماذا تريد أن تتابع اليوم؟")}</span>
+        <span className="ms-2 inline-block rounded-full bg-brand-50 px-2.5 py-0.5 align-middle text-xs font-medium text-brand-700">
+          {t(`role.${me.role}` as Parameters<typeof t>[0])}
+        </span>
+        <span className="block text-sm font-normal text-ink-muted">{focus[me.role]}</span>
       </h1>
 
       {/* wide screens: every link on a ring around the robot */}
