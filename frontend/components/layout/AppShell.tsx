@@ -1,0 +1,81 @@
+"use client";
+// Logged-in layout: header, sidebar by role, page, floating 3D bot + chat drawer.
+// Not logged in -> /login. The sidebar only hides links; the server refuses what a role cannot do.
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
+import AppHeader from "./AppHeader";
+import FloatingBot from "@/components/bot/FloatingBot";
+import ChatDrawer from "@/components/chat/ChatDrawer";
+import { Icon, type IconName } from "@/components/ui/Icons";
+import { LoadingState } from "@/components/ui/States";
+import { useAuth } from "@/lib/auth";
+import { useT, type TKey } from "@/lib/i18n";
+import type { Role } from "@/lib/types";
+import { cn } from "@/lib/cn";
+
+const NAV: { href: string; key: TKey; icon: IconName; roles?: Role[] }[] = [
+  { href: "/dashboard", key: "nav.dashboard", icon: "dashboard" },
+  { href: "/tenders", key: "nav.tenders", icon: "folder" },
+  { href: "/projects", key: "nav.projects", icon: "factory" },
+  { href: "/declarations", key: "nav.declarations", icon: "clipboard" },
+  { href: "/tasks", key: "nav.tasks", icon: "check" },
+  { href: "/alerts", key: "nav.alerts", icon: "bell" },
+  { href: "/knowledge", key: "nav.knowledge", icon: "scale" },
+  { href: "/chat", key: "nav.chat", icon: "chat" },
+  { href: "/audit", key: "nav.audit", icon: "history", roles: ["SUPER_ADMIN"] },
+];
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const t = useT();
+  const router = useRouter();
+  const path = usePathname();
+  const { me, ready, restore } = useAuth();
+
+  useEffect(() => {
+    void restore();
+  }, [restore]);
+  useEffect(() => {
+    if (ready && !me) router.replace(`/login?next=${encodeURIComponent(path)}`);
+  }, [ready, me, router, path]);
+
+  if (!ready || !me) return <LoadingState className="h-full" />;
+  const items = NAV.filter((n) => !n.roles || n.roles.includes(me.role));
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <AppHeader />
+      <div className="flex flex-1 flex-col md:flex-row">
+        <nav
+          aria-label="Menu"
+          className="dz-scroll flex gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-2 md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:border-e md:py-4"
+        >
+          {items.map((n) => {
+            const active = path === n.href || path.startsWith(`${n.href}/`);
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm",
+                  active ? "bg-brand-700 font-medium text-white" : "text-ink-muted hover:bg-subtle hover:text-ink",
+                )}
+              >
+                <Icon name={n.icon} />
+                {t(n.key)}
+              </Link>
+            );
+          })}
+        </nav>
+        <main className="min-w-0 flex-1 p-4 pb-40 md:p-6 md:pb-40">{children}</main>
+      </div>
+      {path !== "/chat" && (
+        <>
+          <FloatingBot />
+          <ChatDrawer />
+        </>
+      )}
+    </div>
+  );
+}

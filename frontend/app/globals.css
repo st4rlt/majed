@@ -196,3 +196,19 @@ body {
 .dz-panel-in {
   animation: dz-panel-kf 200ms ease-out;
 }
+
+/* Chat answers (react-markdown, no raw HTML) */
+.dz-md > * + * { margin-top: 0.5rem; }
+.dz-md ul { list-style: disc; padding-inline-start: 1.25rem; }
+.dz-md ol { list-style: decimal; padding-inline-start: 1.25rem; }
+.dz-md strong { font-weight: 600; }
+.dz-md a { color: var(--color-brand-700); text-decoration: underline; }
+.dz-md table { border-collapse: collapse; font-size: 12px; }
+.dz-md th, .dz-md td { border: 1px solid var(--color-line); padding: 2px 6px; }
+.dz-md code { background: var(--color-subtle); border-radius: 3px; padding: 0 3px; font-size: 12px; }
+
+/* No WebGL: a flat MAJED badge instead of the 3D bot */
+[data-nowebgl] {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 40%, #fffdf8 0 38%, var(--color-brand-700) 39% 100%);
+}

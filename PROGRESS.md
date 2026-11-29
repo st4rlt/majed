@@ -11,7 +11,7 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
 | 4 | Deadline engine, alerts, art. 50 | ✅ done |
 | K | Legal knowledge base (decree + ONMP) | ✅ done (2 ONMP PDFs need OCR, 2018-416 missing) |
 | 5 | MAJED chat on real data | ✅ done |
-| F1–F5 | Frontend | F0 shell done |
+| F1–F5 | Frontend + 3D bot | ✅ done (build OK; logged-in pages to check in the browser) |
 | 6–7 | Integration, demo, freeze | not started |
 
 ## Step 0 — done
@@ -154,6 +154,30 @@ Plan: `docs/MAJED_PLAN_4H.md`. Contract: `docs/MAJED_contract.md`.
   (15 days) against art. 8, labelled VALIDE; 450 000 DT works → eligible, art. 50 cited + version warning;
   Tunisian question answered in Tunisian; "15 jours légal ?" → internal AFI delay, inactive (not legal).
 - 11 chat tests with a scripted fake LLM (no network). 70 tests pass.
+
+## F1–F5 — done (frontend)
+- No mocks: every page calls the real API (`lib/api.ts`, `lib/useApi.ts`); contract shapes in `lib/shapes.ts`;
+  fr / ar labels for all enums in `lib/labels.ts` (RTL kept). Errors shown as short messages, never raw.
+- F1: `/login`, session store (`lib/auth.ts`, 401 → back to login), logged-in shell with a sidebar by role
+  (`components/layout/AppShell.tsx`; the server still checks every role).
+- F2: `/dashboard` (KPIs, AOs per stage, most urgent alerts; DG: task form + agents' board; SA: approval
+  queue; agent: my tasks + my declarations), `/tenders` (search, stage / nature filters, pages),
+  `/tenders/[id]` (lots, events with source cell, computed milestones).
+- F3: `/projects` (Entrepreneur / Investisseur tabs, create), `/projects/[id]` (two variants, milestone
+  timeline with rule category + article + computation, add a step by rule, extend with reason + document,
+  declare a step), `/declarations` and `/declarations/[id]` (state-machine buttons per role, AI draft with
+  the orange "Recommandation IA — projet à valider" banner, agent report, SA decision with confirm dialog,
+  publish, complement, history), `/tasks`.
+- F4: `/alerts` (T-5 / T / T+5, category, status, rule + computation, link), `/knowledge` (legal search,
+  sources + publish, deadline rules + activation with DG note, art. 50 tool, Excel import), `/audit` (SA),
+  `/chat` + chat drawer (label badges, source chips, Markdown without HTML, SSE stream, stop).
+- 3D bot (`components/bot/`, three.js, original design in AFI colours): head, eyes and body follow the mouse
+  anywhere on the page; moods driven by the app (listening while typing, thinking with orbiting dots while
+  waiting, mouth moving while the answer streams, happy / sad after the answer, hands over the eyes on the
+  password field); click = jump + spin + wave; looks around when the mouse is idle. Floating bot on every page
+  opens the chat drawer; "Suivre la souris" makes it glide after the cursor (spring, leans into the movement,
+  never blocks clicks, Esc to stop, remembered). Reduced motion respected; pauses off-screen; no-WebGL badge.
+- `tsc`, `lint`, `next build` OK. `.claude/launch.json`: `majed-api` (8000) + `majed-web` (3001).
 
 ## Run
 ```
