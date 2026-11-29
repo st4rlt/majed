@@ -1,0 +1,143 @@
+# MAJED — API contract v1 (frozen at step 0)
+
+Backend and frontend use **the same names**. Source of truth for enums: `backend/app/enums.py`
+(mirrored in `frontend/lib/types.ts`). Any change: tell both sides, update both files and this page.
+
+## Conventions
+- JSON everywhere. Dates `YYYY-MM-DD`, date-times ISO 8601 with offset (`2026-11-16T09:30:00+01:00`).
+- Ids are integers. Money in DT as numbers (`123819.738`).
+- Lists: `GET /x?page=1&page_size=20&...` → `{items, total, page, page_size}`.
+- Errors: `{"error": "message for the user", "fields"?: ["name", ...]}` with the HTTP code
+  (401 not logged in, 403 role not allowed, 404 not found, 409 state conflict, 422 bad input, 500 internal).
+  Never a stack trace.
+- Auth: `Authorization: Bearer <token>` from `POST /auth/login`. **Every route checks the role on the server.**
+- Every write adds an `audit_log` row.
+
+## Enums
+| Enum | Values |
+|---|---|
+| `Role` | `SUPER_ADMIN`, `ADMIN_DG`, `AGENT_AFI` |
+| `ProjectType` | `ENTREPRENEUR`, `INVESTISSEUR` |
+| `TenderNature` | `NORMALE` (عادية), `SIMPLIFIEE` (وفق الإجراءات المبسطة), `CADRE` (إطارية), `INCONNUE` |
+| `AoStage` | `PLAN`, `PUBLICATION`, `OUVERTURE`, `EVALUATION`, `CONTROLE_CM`, `CONSEIL_ADMIN`, `ATTRIBUE`, `CONTRAT_SIGNE`, `INFRUCTUEUX` |
+| `MilestoneStatus` | `OPEN`, `DONE` (late = computed, not stored) |
+| `DeclarationStatus` | `SUBMITTED`, `UNDER_REVIEW`, `NEEDS_MORE_INFORMATION`, `REJECTED`, `VERIFIED`, `PENDING_SUPER_ADMIN_APPROVAL`, `APPROVED`, `PUBLISHED` |
+| `ReportVerdict` | `VERIFIED`, `NEEDS_MORE_INFORMATION`, `REJECTED` |
+| `DecisionKind` | `APPROVE`, `REJECT`, `MORE_INFO` |
+| `TaskStatus` | `TODO`, `IN_PROGRESS`, `DONE`, `BLOCKED` |
+| `Priority` | `LOW`, `MEDIUM`, `HIGH`, `URGENT` |
+| `AlertLevel` | `T_MINUS_5`, `T`, `T_PLUS_5` |
+| `AlertStatus` | `OPEN`, `ACKNOWLEDGED`, `CLOSED` |
+| `DeadlineCategory` | `REGLEMENTAIRE`, `INTERNE_AFI`, `CONTRACTUEL`, `INDICATIF` |
+| `DayUnit` | `CALENDAR`, `WORKING` |
+| `SourceRank` | `REGLEMENTAIRE`, `DOCTRINE_ONMP`, `INTERNE_AFI`, `CONTRACTUEL` |
+| `SourceStatus` | `EN_VIGUEUR`, `MODIFIE`, `ABROGE`, `PROJET`, `NON_CONFIRME` |
+| `PublishStatus` | `DRAFT`, `PENDING_SUPER_ADMIN_APPROVAL`, `PUBLISHED`, `REJECTED` |
+| `AnswerLabel` (chat) | `VALIDE`, `DECLARE_NON_VALIDE`, `RECOMMANDATION_IA` |
+
+## Declaration state machine (only these moves; anything else → 409)
+| From | Action (role) | To |
+|---|---|---|
+| — | submit (`AGENT_AFI`, `SUPER_ADMIN`) | `SUBMITTED` |
+| `SUBMITTED` | start review (assigned `AGENT_AFI`) | `UNDER_REVIEW` |
+| `UNDER_REVIEW` | report `VERIFIED` (assigned `AGENT_AFI`) | `VERIFIED` |
+| `UNDER_REVIEW` | report `NEEDS_MORE_INFORMATION` | `NEEDS_MORE_INFORMATION` |
+| `UNDER_REVIEW` | report `REJECTED` | `REJECTED` |
+| `VERIFIED` | send to Super Admin (assigned `AGENT_AFI`) | `PENDING_SUPER_ADMIN_APPROVAL` |
+| `PENDING_SUPER_ADMIN_APPROVAL` | decision `APPROVE` (`SUPER_ADMIN`) | `APPROVED` → milestone `DONE` |
+| `PENDING_SUPER_ADMIN_APPROVAL` | decision `REJECT` | `REJECTED` |
+| `PENDING_SUPER_ADMIN_APPROVAL` | decision `MORE_INFO` | `NEEDS_MORE_INFORMATION` |
+| `NEEDS_MORE_INFORMATION` | complement submitted | `SUBMITTED` |
+| `APPROVED` | publish (`SUPER_ADMIN`) | `PUBLISHED` |
+
+The AI never moves a status. `AI_ANALYSIS` rows are drafts. A submitted declaration does not stop the
+deadline: alerts continue until `APPROVED`.
+
+## Endpoints
+| Method + path | Roles | Body / query → response |
+|---|---|---|
+| `GET /health` | all | → `{status}` |
+| `POST /auth/login` | public | `{email, password}` → `{token, user: Me}` |
+| `GET /me` | logged in | → `Me {id, name, email, role, permissions[]}` |
+| `GET /tenders` | all | `?stage=&nature=&q=` → page of `TenderSummary` |
+| `GET /tenders/{id}` | all | → `Tender` with `lots[]`, `events[]`, `milestones[]` |
+| `POST /tenders`, `PATCH /tenders/{id}` | `SUPER_ADMIN` | tender fields → `Tender` |
+| `POST /kb/import-excel` | `SUPER_ADMIN` | multipart `file` → `{tenders, lots, projects, warnings[]}` |
+| `GET /kb/sources` | all | `?rank=&status=` → page of `LegalDoc` |
+| `POST /kb/sources` | `SUPER_ADMIN` | `LegalDoc` fields → `LegalDoc` (`DRAFT`) |
+| `POST /kb/sources/{id}/publish` | `SUPER_ADMIN` | → `LegalDoc` (`PUBLISHED`) |
+| `GET /projects` | all | `?type=&status=&q=` → page of `ProjectSummary` |
+| `GET /projects/{id}` | all | → `Project` with `milestones[]` |
+| `POST /projects`, `PATCH /projects/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | → `Project` |
+| `POST /projects/{id}/milestones` | `SUPER_ADMIN`, `ADMIN_DG` | `{title, deadline?, rule_id?, trigger_date?, responsible_id?}` → `Milestone` |
+| `POST /milestones/{id}/extend` | `SUPER_ADMIN`, `ADMIN_DG` | `{new_deadline, reason, document_ref}` → `Milestone` |
+| `GET /deadline-rules` | all | → `DeadlineRule[]` |
+| `POST /deadline-rules/{id}/activate` | `SUPER_ADMIN` | `{note_ref, note_date}` → `DeadlineRule` |
+| `GET /tasks` | all (`AGENT_AFI`: own only) | `?mine=1&status=` → page of `Task` |
+| `POST /tasks` | `ADMIN_DG` | `{entity_type, entity_id, assigned_to, priority, due_date, instructions}` → `Task` |
+| `PATCH /tasks/{id}` | `ADMIN_DG`, assigned `AGENT_AFI` | `{status?, result?}` → `Task` |
+| `POST /declarations` | `AGENT_AFI`, `SUPER_ADMIN` | `{milestone_id, description, attachments: [{name, ref}]}` → `Declaration` |
+| `GET /declarations` | all (`AGENT_AFI`: assigned only) | `?status=&project_id=` → page of `Declaration` |
+| `GET /declarations/{id}` | as above | → `Declaration` with `ai_analyses[]`, `reports[]`, `decisions[]`, `history[]` |
+| `POST /declarations/{id}/start-review` | assigned `AGENT_AFI` | → `Declaration` |
+| `POST /declarations/{id}/ai-analysis` | assigned `AGENT_AFI` | → `AiAnalysis` (draft, `RECOMMANDATION_IA`) |
+| `POST /declarations/{id}/report` | assigned `AGENT_AFI` | `{verdict, observations, missing[]}` → `Declaration` |
+| `POST /declarations/{id}/send` | assigned `AGENT_AFI` | → `Declaration` (`PENDING_SUPER_ADMIN_APPROVAL`) |
+| `POST /declarations/{id}/decision` | `SUPER_ADMIN` | `{decision, comment}` → `Declaration` |
+| `POST /declarations/{id}/publish` | `SUPER_ADMIN` | → `Declaration` |
+| `GET /alerts` | all | `?level=&status=&project_id=` → page of `Alert` |
+| `POST /alerts/recompute` | `SUPER_ADMIN`, `ADMIN_DG` | → `{created, closed}` |
+| `PATCH /alerts/{id}` | `SUPER_ADMIN`, `ADMIN_DG` | `{status}` → `Alert` |
+| `GET /dashboard/summary` | all | → `DashboardSummary` |
+| `POST /tools/threshold-check` | all | `{nature: TRAVAUX\|ETUDES_INFO\|FOURNITURES_INFO\|FOURNITURES\|ETUDES, amount_ttc}` → `ThresholdResult` |
+| `GET /audit` | `SUPER_ADMIN` | `?entity_type=&entity_id=` → page of `AuditEntry` |
+| `POST /chat` | logged in | `{message (≤500), history (≤20), lang?}` → SSE `token` events `{text}`, then `final` |
+
+## Shapes
+```ts
+TenderSummary { id, ref, object, nature: TenderNature, stage: AoStage, contract_days: number|null,
+                validity_deadline: date|null, next_deadline: date|null, open_alerts: number }
+Tender        extends TenderSummary { lots: TenderLot[], events: TenderEvent[], milestones: Milestone[],
+                source: {file, row} }
+TenderLot     { id, tender_id, lot_no: string|null, winner: string|null, amount_dt: number|null,
+                status: string, project_id: number|null }
+TenderEvent   { id, phase: AoStage, date: date|null, raw_value: string|null, source_row: number }
+ProjectSummary{ id, type: ProjectType, title, company: string|null, status, progress_pct: number,
+                late_milestones: number, open_alerts: number }
+Project       extends ProjectSummary { tender_id, lot_id,                    // ENTREPRENEUR
+                investor, land_ref, commitments,                           // INVESTISSEUR
+                contract_amount, milestones: Milestone[] }
+Milestone     { id, project_id|null, tender_id|null, title, deadline: date|null, trigger_date: date|null,
+                status: MilestoneStatus, days_late: number, rule: DeadlineRule|null,
+                responsible: {id, name}|null, extensions: DeadlineExtension[] }
+DeadlineRule  { id, code, title, category: DeadlineCategory, article: string|null, version: string|null,
+                trigger, days, unit: DayUnit, active: boolean, note_ref: string|null }
+DeadlineExtension { id, old_deadline, new_deadline, reason, document_ref, by: {id,name}, at }
+Alert         { id, level: AlertLevel, status: AlertStatus, project: {id,title}|null, tender: {id,ref}|null,
+                milestone: {id,title}, responsible: {id,name}|null, deadline, created_at, days_late,
+                rule: {category, article}|null, calculation: string }
+Task          { id, entity_type: "tender"|"project"|"declaration"|"milestone", entity_id, title,
+                assigned_to: {id,name}, assigned_by: {id,name}, priority: Priority, due_date,
+                status: TaskStatus, instructions, result: string|null }
+Declaration   { id, project_id, milestone_id, status: DeclarationStatus, description,
+                submitted_by: {id,name}, submitted_at, attachments: {id,name,ref}[], assigned_to: {id,name}|null }
+AiAnalysis    { id, label: "RECOMMANDATION_IA", constat, preuves: string[], references: string[],
+                confiance: number /* 0..1 */, elements_manquants: string[], recommandation, created_at }
+Report        { id, author: {id,name}, verdict: ReportVerdict, observations, missing: string[], created_at }
+Decision      { id, decided_by: {id,name}, decision: DecisionKind, comment, created_at }
+LegalDoc      { id, title, ref, article: string|null, rank: SourceRank, status: SourceStatus,
+                version, effective_date: date|null, url: string|null, file: string|null,
+                replaces_id: number|null, publish_status: PublishStatus }
+ThresholdResult { eligible: boolean, range: {min, max}, article: "art. 50", version,
+                  commission: string, warning: string }
+DashboardSummary { tenders_by_stage: Record<AoStage, number>, projects_by_type: Record<ProjectType, number>,
+                   late_milestones, pending_declarations, pending_approvals,
+                   alerts: Record<AlertLevel, number>, updated_at }
+ChatFinal     { message, lang, script, labels: AnswerLabel[], sources: {title, ref, url|null}[], log_id }
+AuditEntry    { id, user: {id,name}|null, action, entity_type, entity_id, before_after, created_at }
+```
+
+## Data model (tables)
+`user`, `tender`, `tender_lot`, `tender_event`, `project`, `milestone`, `deadline_rule`, `deadline_extension`,
+`alert` (unique `milestone_id` + `level`), `declaration`, `attachment`, `task`, `ai_analysis`, `report`,
+`decision`, `legal_doc` (`replaces_id` → version chain), `audit_log`. Diagram: `docs/MAJED_PLAN_4H.md` §1b.

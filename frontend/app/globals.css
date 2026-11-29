@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+/*
+  MAJED design tokens (taken from Dalila).
+  Direction: calm, warm and credible. Ivory surfaces, charcoal-green ink, a deep forest green
+  for actions and selection, sand/stone neutrals, and one restrained copper accent for what the
+  user has picked. AFI stays recognisable through the logo and its colour strip in the header;
+  the interface no longer repeats the logo blues everywhere.
+  Text contrast on ivory: ink 13.9:1, ink-muted 5.8:1, brand-700 8.6:1, copper 5.1:1 (WCAG AA);
+  ink-faint (3.4:1) is for secondary hints only, never for essential text.
+  Font: Tajawal for Latin and Arabic (local files in public/fonts), system fonts as fallback.
+*/
+@theme {
+  /* Primary: forest green (actions, selection, links). Names kept ("brand") so existing classes follow. */
+  --color-brand-50: #eef3ef;
+  --color-brand-100: #dde7e0;
+  --color-brand-200: #c1d4c8;
+  --color-brand-500: #3f7a68;
+  --color-brand-600: #2d6655;
+  --color-brand-700: #1f4d3f;
+  --color-brand-800: #183e33;
+  --color-brand-900: #112c24;
+
+  /* Copper: the user's current pick (selected item). Used sparingly. */
+  --color-accent: #9c5426;
+  --color-accent-soft: #f6e9dd;
+  /* Kept for existing classes: sage (was sky) and amber (was sun) */
+  --color-sky: #7fae9f;
+  --color-sun: #d9a441;
+
+  /* Status  */
+  --color-success: #276a43;
+  --color-success-soft: #e3efe6;
+  --color-warning: #85570f;
+  --color-warning-soft: #f7ecd6;
+  --color-danger: #a6432f;
+  --color-danger-soft: #f7e4df;
+
+  /* Neutrals: ivory, sand, stone */
+  --color-canvas: #f5f2eb;
+  --color-surface: #fffdf8;
+  --color-subtle: #eeeae0;
+  --color-line: #e2dccf;
+  --color-ink: #1d2622;
+  --color-ink-muted: #56605b;
+  --color-ink-faint: #858d88;
+
+  --font-sans: Tajawal, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-arabic: Tajawal, "Segoe UI", Tahoma, Arial, sans-serif;
+
+  /* Corner radii: small and consistent */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius: 4px;
+
+  --shadow-panel: 0 1px 2px rgb(40 33 20 / 0.06), 0 1px 3px rgb(40 33 20 / 0.06);
+  --shadow-pop: 0 10px 30px rgb(40 33 20 / 0.14), 0 2px 6px rgb(40 33 20 / 0.08);
+}
+
+/* Tajawal, Arabic letters only (files from @fontsource/tajawal, OFL: public/fonts/Tajawal-OFL.txt) */
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/tajawal-arabic-400-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/tajawal-arabic-500-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/tajawal-arabic-700-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+/* Bold Arabic text (600+) uses the 700 file */
+
+/* Tajawal, Latin letters too (same @fontsource/tajawal 5.3.0 package, OFL): one font for the whole app */
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/tajawal-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/tajawal-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Tajawal";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/tajawal-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Arabic text uses a font with good Arabic glyphs */
+:lang(ar),
+[dir="rtl"] {
+  font-family: var(--font-arabic);
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
+/* Small uppercase label used for section titles ("eyebrow") */
+.dz-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+/* ---------------------------------------------------------------------------------------- */
+/* Surfaces                                                                                  */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Calm floating surface over the map (legend, map buttons, chat window, Dalila's card).
+   Kept the old class name so every component follows: now a near-opaque ivory, no heavy blur. */
+.dz-glass-light {
+  isolation: isolate;
+  background: rgb(255 253 248 / 0.97);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-pop);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dz-glass-light {
+    background: rgb(255 253 248 / 0.92);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
+
+/* Thin strip in the AFI logo colors under the header: the brand signature, used once */
+.dz-afi-strip {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #17598b 0 40%,
+    #04b4e3 40% 58%,
+    #008d36 58% 76%,
+    #ffed00 76% 88%,
+    #e94e1b 88% 100%
+  );
+}
+
+.dz-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.dz-search::-webkit-search-cancel-button {
+  display: none;
+}
+
+@keyframes dz-panel-kf {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.dz-panel-in {
+  animation: dz-panel-kf 200ms ease-out;
+}

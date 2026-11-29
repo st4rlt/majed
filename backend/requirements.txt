@@ -1,0 +1,26 @@
+# API
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sse-starlette>=2.1
+pydantic-settings>=2.4
+python-multipart>=0.0.9
+
+# Database (SQLite file, no server)
+sqlalchemy>=2.0
+
+# Excel import (AFI tender table)
+openpyxl>=3.1
+
+# Agent
+langgraph>=0.2
+langchain-core>=0.3
+langchain-openai>=0.2
+
+# Search by meaning (step K, legal texts) — install when building the index
+# sentence-transformers>=3.0
+# rank-bm25>=0.2.2
+# numpy>=1.26
+
+# Tests
+pytest>=8.0
+httpx>=0.27
