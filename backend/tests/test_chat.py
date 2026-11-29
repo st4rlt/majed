@@ -159,3 +159,13 @@ def test_parallel_tool_calls_share_db_safely(llm, imported) -> None:
     ask("Quels appels d'offres sont en retard ?")
     outs = [m.content for m in fake.calls[1] if m.type == "tool"]
     assert len(outs) == 3 and not any(o.startswith("ERREUR_DONNEES") for o in outs)
+
+
+def test_citations_kept_when_legal_result_is_cut() -> None:
+    """A long search_legal result is cut by _dump ("…(tronqué)"): its citations must still become sources."""
+    from langchain_core.messages import ToolMessage
+    hits = [{"citation": f"Décret 2014-1039, art. {n} — texte initial", "rang": "REGLEMENTAIRE", "statut": "NON_CONFIRME",
+             "texte": "x" * 700} for n in (51, 50, 5, 9, 53)]
+    content = json.dumps(hits, ensure_ascii=False)[:2000] + "…(tronqué)"
+    labels, sources, citations, decree = graph.collect([ToolMessage(content=content, name="search_legal", tool_call_id="c1")])
+    assert citations[0] == "Décret 2014-1039, art. 51 — texte initial" and len(sources) >= 2 and decree

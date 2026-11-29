@@ -141,6 +141,9 @@ def collect(tool_msgs: list[ToolMessage]) -> tuple[list[str], list[dict], list[s
         labels.update(x for x in re.findall(r'"label": "(\w+)"', content) if x in LABELS)
         if m.name in LEGAL_TOOLS:
             data = _json(content)
+            if data is None:  # long result cut by _dump: read the citations straight from the text
+                data = [{"citation": json.loads(f'"{c}"'), "rang": r} for c, r in
+                        re.findall(r'"citation": "((?:[^"\\]|\\.)*)", "rang": "(\w+)"', content)]
             for hit in (data if isinstance(data, list) else [data] if data else []):
                 c = hit.get("citation")
                 if c and c not in citations:
